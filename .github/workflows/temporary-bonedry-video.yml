@@ -80,8 +80,8 @@ jobs:
           frames = atlas.get("frames", [])
           if len(frames) != 16:
               raise SystemExit(f"Expected 16 animation frames, got {len(frames)}")
-          if abs(float(atlas.get("duration_s", 0)) - 2.0) > 0.02:
-              raise SystemExit(f"Expected 2.0s source clip, got {atlas.get('duration_s')}")
+          if not (2.0 <= float(atlas.get("duration_s", 0)) <= 2.15):
+              raise SystemExit(f"Expected source clip near 2.0s (including final sample interval), got {atlas.get('duration_s')}")
           sheet = Image.open(sheet_path).convert("RGBA")
           out = Path("/tmp/mythveil_frames")
           out.mkdir()
