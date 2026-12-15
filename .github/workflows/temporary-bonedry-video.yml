@@ -33,6 +33,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg python3-pil python3-numpy
+          python3 -c 'import numpy, PIL; print("Python render dependencies OK", numpy.__version__)'
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
