@@ -1,0 +1,133 @@
+name: Temporary BoneDry 3D video spike
+
+on:
+  push:
+    paths:
+      - ".github/workflows/temporary-bonedry-3d-video.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: temporary-bonedry-3d-video
+  cancel-in-progress: true
+
+jobs:
+  render-3d-video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout temporary workspace
+        uses: actions/checkout@v4
+
+      - name: Checkout pinned BoneDry source
+        uses: actions/checkout@v4
+        with:
+          repository: wrong-nebula/bonedry
+          ref: d9e347466d24891163e0ead9c23fe6a5d262b4a3
+          path: bonedry
+
+      - name: Install video tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg python3-pil python3-numpy python3-scipy python3-trimesh
+          python3 -c 'import numpy, PIL; print("Python dependencies OK", numpy.__version__)'
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Run focused BoneDry tests
+        working-directory: bonedry
+        run: |
+          test "$(git rev-parse HEAD)" = "d9e347466d24891163e0ead9c23fe6a5d262b4a3"
+          cargo test --locked -p bonedry-render -p bonedry-cli
+
+      - name: Build BoneDry CLI
+        working-directory: bonedry
+        env:
+          CARGO_BUILD_JOBS: 2
+        run: cargo build --locked --release -p bonedry-cli
+
+      - name: Render real 3D duel contact sheet at high internal resolution
+        working-directory: bonedry
+        env:
+          BONEDRY_RENDER_TILE: 720x720
+          BONEDRY_RENDER_SSAA: 2
+          BONEDRY_RENDER_BARE: "1"
+        run: |
+          sed \
+            -e 's/duration=0.75/duration=2.0/g' \
+            -e 's/duration=0.45/duration=2.0/g' \
+            -e 's/duration=0.80/duration=1.8/g' \
+            examples/gamedev_3d_duel_pair.bd > /tmp/mythveil_3d_duel.bd
+          ./target/release/bonedry eval --strict \
+            --out /tmp/mythveil_3d_duel.png \
+            /tmp/mythveil_3d_duel.bd
+          test -s /tmp/mythveil_3d_duel.png
+          file /tmp/mythveil_3d_duel.png
+
+      - name: Split eight 3D samples into vertical high-resolution MP4
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+          import json, subprocess
+
+          sheet_path = Path("/tmp/mythveil_3d_duel.png")
+          sheet = Image.open(sheet_path).convert("RGB")
+          expected_sheet = (2880, 1440)
+          if sheet.size != expected_sheet:
+              raise SystemExit(f"Expected 4x2 contact sheet {expected_sheet}, got {sheet.size}")
+          out = Path("/tmp/mythveil_3d_frames")
+          out.mkdir()
+          # BoneDry 3D contact-sheet renderer samples eight timestamps over the clip.
+          # Each tile is a full 720x720 rendered 3D scene; assemble without interpolating frames.
+          for i in range(8):
+              col, row = i % 4, i // 4
+              tile = sheet.crop((col*720, row*720, (col+1)*720, (row+1)*720))
+              if tile.getbbox() is None:
+                  raise SystemExit(f"Blank 3D render tile {i}")
+              stage = Image.new("RGB", (720, 1280), (232, 235, 239))
+              stage.paste(tile, (0, 280))
+              stage.save(out / f"frame_{i:03d}.png")
+          video = "/tmp/mythveil-bonedry-3d-duel.mp4"
+          subprocess.run([
+              "ffmpeg", "-y", "-hide_banner", "-loglevel", "error",
+              "-framerate", "4", "-i", str(out / "frame_%03d.png"),
+              "-frames:v", "8", "-c:v", "libx264", "-preset", "veryfast",
+              "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", video
+          ], check=True)
+          probe = json.loads(subprocess.check_output([
+              "ffprobe", "-v", "error", "-select_streams", "v:0",
+              "-count_frames", "-show_entries",
+              "stream=codec_name,width,height,avg_frame_rate,nb_read_frames",
+              "-show_entries", "format=duration,size", "-of", "json", video
+          ], text=True))
+          stream, fmt = probe["streams"][0], probe["format"]
+          assert stream["codec_name"] == "h264", stream
+          assert (stream["width"], stream["height"]) == (720, 1280), stream
+          assert stream["nb_read_frames"] == "8", stream
+          assert abs(float(fmt["duration"]) - 2.0) < 0.1, fmt
+          print(json.dumps({
+              "status": "PASS",
+              "render_type": "BoneDry native 3D contact-sheet frames",
+              "source_sheet": list(sheet.size),
+              "video_resolution": "720x1280",
+              "frames": 8,
+              "duration_seconds": float(fmt["duration"]),
+              "frame_rate": stream["avg_frame_rate"],
+              "bytes": int(fmt["size"])
+          }, indent=2))
+          PY
+
+      - name: Upload 3D test video and render evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: mythveil-bonedry-3d-video-spike
+          path: |
+            /tmp/mythveil-bonedry-3d-duel.mp4
+            /tmp/mythveil_3d_duel.png
+            /tmp/mythveil_3d_duel.bd
+          retention-days: 3
+          if-no-files-found: error
