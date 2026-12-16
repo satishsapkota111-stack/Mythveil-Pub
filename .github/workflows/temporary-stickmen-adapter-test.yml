@@ -5,6 +5,11 @@ on:
     paths:
       - "engine/pipeline/stickmen_renderer.py"
       - "engine/tests/test_stickmen_renderer.py"
+      - "engine/tests/test_stickmen_routing.py"
+      - "engine/pipeline/workflow_routing.py"
+      - "engine/pipeline/special_renderer_registry.py"
+      - "engine/pipeline/stickmen_special_renderer.py"
+      - "engine/production_modes.py"
       - ".github/workflows/temporary-stickmen-adapter-test.yml"
 
 permissions:
@@ -22,8 +27,8 @@ jobs:
       - name: Install Pillow
         run: python -m pip install --disable-pip-version-check Pillow
       - name: Compile adapter
-        run: python -m py_compile engine/pipeline/stickmen_renderer.py engine/tests/test_stickmen_renderer.py
+        run: python -m py_compile engine/pipeline/stickmen_renderer.py engine/pipeline/stickmen_special_renderer.py engine/pipeline/workflow_routing.py engine/pipeline/special_renderer_registry.py engine/tests/test_stickmen_renderer.py engine/tests/test_stickmen_routing.py
       - name: Run visual renderer tests
         env:
           PYTHONPATH: engine
-        run: python -m unittest engine.tests.test_stickmen_renderer -v
+        run: python -m unittest engine.tests.test_stickmen_renderer engine.tests.test_stickmen_routing -v
