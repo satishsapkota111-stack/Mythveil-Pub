@@ -28,5 +28,19 @@ jobs:
         env:
           PYTHONPATH: engine
         run: python -m unittest engine.tests.test_stickmen_renderer -v
+      - name: Install lightweight speech and media tools
+        run: sudo apt-get update && sudo apt-get install -y espeak-ng ffmpeg
       - name: Run character voice and measured handoff contracts
         run: python -m unittest engine.tests.test_audio_voice_effects -v
+      - name: Render animated dialogue video with processed speech audio
+        env:
+          PYTHONPATH: engine
+        run: python -m unittest engine.tests.test_stickmen_av_render -v
+      - name: Upload rendered smoke-test video
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mythveil-stickmen-av-smoke
+          path: artifacts/stickmen-audio-video-smoke.mp4
+          if-no-files-found: ignore
+          retention-days: 3
