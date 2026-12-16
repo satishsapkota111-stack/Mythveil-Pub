@@ -1,6 +1,9 @@
 name: Temporary Stickmen repository test
 
 on:
+  push:
+    paths:
+      - '.github/workflows/temporary-stickmen-test.yml'
   workflow_dispatch:
 
 permissions:
