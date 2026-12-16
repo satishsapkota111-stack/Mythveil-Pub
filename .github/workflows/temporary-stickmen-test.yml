@@ -1,0 +1,78 @@
+name: Temporary Stickmen runtime and video test
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/temporary-stickmen-test.yml'
+permissions:
+  contents: read
+jobs:
+  test-and-render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Checkout Stickmen
+        uses: actions/checkout@v4
+        with:
+          repository: white-shadow-hash/Stickmen
+          ref: main
+          path: stickmen
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install project and missing test dependencies
+        working-directory: stickmen
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r backend/requirements.txt
+          python -m pip install requests httpx2
+      - name: Run test suite (record result, continue to render)
+        working-directory: stickmen
+        continue-on-error: true
+        run: python -m pytest backend/tests -q
+      - name: Render demo video and verify MP4
+        working-directory: stickmen
+        run: |
+          python - <<'PY'
+          import json, cv2
+          from pathlib import Path
+          from PIL import Image
+          from backend.app.animation.video_renderer import VideoRenderer
+          scene = VideoRenderer.create_demo_scene()
+          scene.scene_id = 'mythveil_stickmen_test'
+          result = VideoRenderer.render_scene_to_mp4(scene, 'mythveil_stickmen_test.mp4')
+          path = Path(result['file_path'])
+          cap = cv2.VideoCapture(str(path))
+          frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+          fps = cap.get(cv2.CAP_PROP_FPS)
+          width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+          height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+          samples = []
+          for sec in (0.5, 2.5, 4.5):
+              cap.set(cv2.CAP_PROP_POS_MSEC, sec * 1000)
+              ok, frame = cap.read()
+              if ok:
+                  samples.append(Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)).resize((640, 360)))
+          cap.release()
+          assert frames == 144, f'Expected 144 frames, got {frames}'
+          assert round(fps) == 24, fps
+          assert (width, height) == (1280, 720), (width, height)
+          assert len(samples) == 3, 'Could not extract review frames'
+          review = Image.new('RGB', (640, 1080), 'white')
+          for i, frame in enumerate(samples): review.paste(frame, (0, i * 360))
+          review.save('stickmen_review.jpg', quality=92)
+          report = {**result, 'verified_frames': frames, 'verified_fps': fps, 'verified_width': width, 'verified_height': height, 'review_samples_seconds': [0.5, 2.5, 4.5], 'ai_video_generation': False}
+          Path('stickmen_test_report.json').write_text(json.dumps(report, indent=2))
+          print(json.dumps(report, indent=2))
+          PY
+      - name: Upload video and review output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stickmen-test-video
+          path: |
+            stickmen/output/mythveil_stickmen_test.mp4
+            stickmen/stickmen_review.jpg
+            stickmen/stickmen_test_report.json
+          retention-days: 2
