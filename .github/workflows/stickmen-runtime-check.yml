@@ -1,0 +1,36 @@
+name: Temporary Stickmen runtime test
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/5 * * * *'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout runner
+        uses: actions/checkout@v4
+      - name: Checkout Stickmen
+        uses: actions/checkout@v4
+        with:
+          repository: white-shadow-hash/Stickmen
+          path: Stickmen
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        working-directory: Stickmen
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt
+          pip install pytest
+      - name: Run test suite
+        working-directory: Stickmen
+        run: pytest -q
+      - name: Inspect renderer entry points
+        working-directory: Stickmen
+        run: |
+          PYTHONPATH=backend python -c "import app.models.scene, app.animation.video_renderer, app.animation.scene_renderer, app.animation.stickman, app.animation.background; print('Renderer imports OK')"
