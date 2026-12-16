@@ -4,7 +4,8 @@ import hashlib
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+# File lives at <repo>/engine/tests; parents[2] is the repository root.
+ROOT = Path(__file__).resolve().parents[2]
 PRODUCTION = ROOT / "engine" / "pipeline" / "production.py"
 ANIMATION = ROOT / "engine" / "pipeline" / "animation_2d.py"
 
