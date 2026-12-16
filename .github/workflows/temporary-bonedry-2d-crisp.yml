@@ -1,0 +1,114 @@
+name: Temporary BoneDry crisp 2D motion test
+
+on:
+  push:
+    paths:
+      - ".github/workflows/temporary-bonedry-2d-crisp.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: temporary-bonedry-2d-crisp
+  cancel-in-progress: true
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Checkout pinned BoneDry
+        uses: actions/checkout@v4
+        with:
+          repository: wrong-nebula/bonedry
+          ref: d9e347466d24891163e0ead9c23fe6a5d262b4a3
+          path: bonedry
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg python3-pil python3-numpy python3-trimesh
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Configure crisp 768px frames
+        working-directory: bonedry
+        run: |
+          test "$(git rev-parse HEAD)" = "d9e347466d24891163e0ead9c23fe6a5d262b4a3"
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("crates/bonedry-render/src/d2/spritesheet.rs")
+          s = p.read_text()
+          for old,new in {
+              "frame_w: 160":"frame_w: 768",
+              "frame_h: 160":"frame_h: 768",
+              "num_frames: 16":"num_frames: 192",
+              "ssaa: 2":"ssaa: 1",
+          }.items():
+              if old not in s: raise SystemExit(f"Missing expected renderer default: {old}")
+              s=s.replace(old,new,1)
+          p.write_text(s)
+          p = Path("/tmp/mythveil_clean_2d.bd")
+          s = Path("examples/2d_biped_walk.bd").read_text()
+          old = 'duration=1.0, fps=30'
+          if old not in s: raise SystemExit("Expected animation duration/fps declaration not found")
+          p.write_text(s.replace(old,'duration=8.0, fps=24',1))
+          PY
+          cargo test --locked -p bonedry-render
+          CARGO_BUILD_JOBS=2 cargo build --locked --release -p bonedry-cli
+      - name: Render eight-second animation
+        working-directory: bonedry
+        run: |
+          ./target/release/bonedry eval --strict --out /tmp/mythveil_clean_2d.spritesheet.png /tmp/mythveil_clean_2d.bd
+          test -s /tmp/mythveil_clean_2d.spritesheet.png
+          test -s /tmp/mythveil_clean_2d.atlas.json
+      - name: Assemble and verify 1080x1920 video
+        run: |
+          python3 - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          from PIL import Image
+          atlas=json.loads(Path("/tmp/mythveil_clean_2d.atlas.json").read_text())
+          frames=atlas["frames"]
+          assert len(frames)==192, f"Expected 192 frames, got {len(frames)}"
+          assert abs(float(atlas["duration_s"])-8.0)<0.01, atlas
+          assert int(atlas["fps"])==24, atlas
+          sheet=Image.open("/tmp/mythveil_clean_2d.spritesheet.png").convert("RGBA")
+          out=Path("/tmp/mythveil_clean_frames"); out.mkdir()
+          for i,f in enumerate(frames):
+              assert f["index"]==i
+              x,y,w,h=(int(f[k]) for k in ("x","y","w","h"))
+              tile=sheet.crop((x,y,x+w,y+h))
+              assert tile.size==(768,768), tile.size
+              tile=tile.resize((1080,1080),Image.Resampling.LANCZOS)
+              stage=Image.new("RGBA",(1080,1920),(235,239,244,255))
+              stage.alpha_composite(tile,(0,420))
+              stage.convert("RGB").save(out/f"frame_{i:03d}.jpg",quality=96,subsampling=0)
+          subprocess.run(["ffmpeg","-y","-hide_banner","-loglevel","error","-framerate","24",
+            "-i",str(out/"frame_%03d.jpg"),"-frames:v","192","-c:v","libx264","-preset","medium",
+            "-crf","18","-pix_fmt","yuv420p","-movflags","+faststart",
+            "/tmp/mythveil-clean-2d-1080x1920-8s.mp4"],check=True)
+          probe=json.loads(subprocess.check_output(["ffprobe","-v","error","-count_frames",
+            "-select_streams","v:0","-show_entries","stream=codec_name,width,height,avg_frame_rate,nb_read_frames",
+            "-show_entries","format=duration,size","-of","json",
+            "/tmp/mythveil-clean-2d-1080x1920-8s.mp4"],text=True))
+          st,fmt=probe["streams"][0],probe["format"]
+          assert (st["width"],st["height"],st["avg_frame_rate"],st["nb_read_frames"])==(1080,1920,"24/1","192"),st
+          assert abs(float(fmt["duration"])-8)<0.1,fmt
+          print(json.dumps({"status":"PASS","native_frame":"768x768","video":"1080x1920","fps":24,
+            "frames":192,"duration_s":float(fmt["duration"]),"bytes":int(fmt["size"])},indent=2))
+          # Preview selected frames in a 4x3 contact sheet.
+          preview=Image.new("RGB",(1080,1440),(245,245,245))
+          for j in range(12):
+              im=Image.open(out/f"frame_{j*16:03d}.jpg").resize((270,480))
+              preview.paste(im,((j%4)*270,(j//4)*480))
+          preview.save("/tmp/mythveil_clean_2d_preview.jpg",quality=92)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mythveil-clean-2d-768px-8s
+          path: |
+            /tmp/mythveil-clean-2d-1080x1920-8s.mp4
+            /tmp/mythveil_clean_2d_preview.jpg
+            /tmp/mythveil_clean_2d.spritesheet.png
+            /tmp/mythveil_clean_2d.atlas.json
+          retention-days: 2
+          if-no-files-found: error
