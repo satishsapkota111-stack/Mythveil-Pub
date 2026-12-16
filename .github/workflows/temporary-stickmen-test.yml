@@ -1,6 +1,8 @@
 name: Temporary Stickmen repository test
 
 on:
+  schedule:
+    - cron: '*/5 * * * *'
   push:
     paths:
       - '.github/workflows/temporary-stickmen-test.yml'
