@@ -54,7 +54,7 @@ jobs:
           ref: ${{ inputs.source_ref || 'hosted-renderer-rollout-candidate' }}
           token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
           path: mythveil
-          persist-credentials: false
+          persist-credentials: true
       - name: Checkout private render request
         if: inputs.engine == 'stickstage'
         uses: actions/checkout@v4
