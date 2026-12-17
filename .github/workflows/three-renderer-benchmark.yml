@@ -44,7 +44,7 @@ jobs:
             "beats": [
               { "id": "b1", "speaker": "milo", "line": "What if I take the wrong step?", "expression": "worried", "actions": [{ "who": "milo", "do": "pose", "pose": "think" }] },
               { "id": "b2", "speaker": "june", "line": "Standing still is a choice too.", "expression": "happy", "actions": [{ "who": "june", "do": "pose", "pose": "point" }] },
-              { "id": "b3", "silent": true, "durationMs": 1200, "actions": [{ "who": "milo", "do": "pose", "pose": "nod" }, { "who": "milo", "do": "slideTo", "mark": "center", "durationFrames": 24 }, { "who": "june", "do": "slideTo", "mark": "right", "durationFrames": 24 }] },
+              { "id": "b3", "silent": true, "durationMs": 1200, "actions": [{ "who": "milo", "do": "pose", "pose": "thumbs-up" }, { "who": "milo", "do": "slideTo", "mark": "center", "durationFrames": 24 }, { "who": "june", "do": "slideTo", "mark": "right", "durationFrames": 24 }] },
               { "id": "b4", "speaker": "milo", "line": "Then I will take one small step.", "expression": "happy", "text": [{ "type": "slam", "value": "ONE SMALL STEP", "at": { "word": "step" } }] }
             ]
           }
