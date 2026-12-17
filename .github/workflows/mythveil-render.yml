@@ -153,18 +153,6 @@ jobs:
               assert hashlib.sha256(a.read_bytes()).hexdigest() == hashlib.sha256(b.read_bytes()).hexdigest(), 'Private asset SHA-256 mismatch: '+name
           print('All private release assets verified.')
           PY
-      - name: Remove completed private queue request
-        if: inputs.engine == 'stickstage'
-        env:
-          GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
-          JOB_ID: ${{ inputs.job_id }}
-          REQUEST_REF: ${{ inputs.request_ref }}
-        run: |
-          PATH_IN_REPO="render-queue/requests/${JOB_ID}.json"
-          SHA=$(gh api "repos/satishsapkota111-stack/Mythveil/contents/${PATH_IN_REPO}?ref=${REQUEST_REF}" --jq .sha)
-          gh api --method DELETE "repos/satishsapkota111-stack/Mythveil/contents/${PATH_IN_REPO}" \
-            -f message="Complete hosted render request ${JOB_ID}" \
-            -f sha="${SHA}" -f branch="${REQUEST_REF}"
       - name: Record private receipt
         if: inputs.engine == 'stickstage'
         env:
@@ -189,3 +177,15 @@ jobs:
           subprocess.run(['gh','release','upload','mythveil-render-'+job,'private-verify/private-receipt.json','--repo','satishsapkota111-stack/Mythveil'],check=True)
           print(json.dumps(receipt))
           PY
+      - name: Remove completed private queue request
+        if: inputs.engine == 'stickstage'
+        env:
+          GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+          JOB_ID: ${{ inputs.job_id }}
+          REQUEST_REF: ${{ inputs.request_ref }}
+        run: |
+          PATH_IN_REPO="render-queue/requests/${JOB_ID}.json"
+          SHA=$(gh api "repos/satishsapkota111-stack/Mythveil/contents/${PATH_IN_REPO}?ref=${REQUEST_REF}" --jq .sha)
+          gh api --method DELETE "repos/satishsapkota111-stack/Mythveil/contents/${PATH_IN_REPO}" \
+            -f message="Complete hosted render request ${JOB_ID}" \
+            -f sha="${SHA}" -f branch="${REQUEST_REF}"
