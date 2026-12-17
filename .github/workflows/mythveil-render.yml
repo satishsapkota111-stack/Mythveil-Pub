@@ -10,8 +10,9 @@ on:
         type: choice
         options: [validate, stickstage]
       job_id:
-        description: Mythveil job ID
+        description: Mythveil job ID (use validation for validation-only runs)
         required: true
+        default: validation
         type: string
       source_ref:
         description: Private Mythveil source branch or commit
@@ -19,8 +20,9 @@ on:
         default: integration/director-stickstage-foundation
         type: string
       request_b64:
-        description: Base64-encoded JSON containing job_id and approved script object
+        description: Base64-encoded JSON containing job_id and approved script object (validation-only uses e30=)
         required: true
+        default: e30=
         type: string
 
 permissions:
