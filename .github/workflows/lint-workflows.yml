@@ -1,4 +1,4 @@
-name: Lint hosted workflows
+name: Lint hosted workflows (actionlint)
 
 on:
   push:
