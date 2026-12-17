@@ -4,6 +4,7 @@ name: Mythveil hosted renderer
 # Validate current candidate commit.
 # Verify the retired-provider recovery lock uses the Cf/An/St registry.
 # Include the current animation timeline schema version in offline tests.
+# Check current narrator atempo precision in subtitle tests.
 run-name: Mythveil ${{ inputs.job_id || 'validation' }} / ${{ inputs.engine || 'validate' }}
 
 on:
