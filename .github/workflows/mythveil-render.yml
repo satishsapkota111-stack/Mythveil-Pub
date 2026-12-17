@@ -257,4 +257,4 @@ jobs:
 
 # Validation trigger note: rerun after restoring mode-specific compact prompt contracts.
 
-# Validation rerun marker: concise-audio-pause-tests-2026-12-18
+# Validation rerun marker: question-pause-test-correction-2026-12-18
