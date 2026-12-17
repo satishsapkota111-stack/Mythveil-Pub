@@ -44,3 +44,5 @@ jobs:
 # Dependency-complete staging trigger.
 
 # Re-run after complete offline dependencies are staged.
+
+# Re-run after adding the shared idea-delivery implementation.
