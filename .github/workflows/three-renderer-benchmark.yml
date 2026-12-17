@@ -63,7 +63,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: stickstage-render
-          path: artifacts/01-stickstage-12s.mp4
+          path: artifacts/01-stickstage-mythveil-12s.mp4
 
   motionforge:
     runs-on: ubuntu-latest
@@ -265,4 +265,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: stickman-director-render
-          path: artifacts/03-stickman-director-12s.mp4
+          path: artifacts/03-stickman-director-mythveil-12s.mp4
