@@ -6,6 +6,7 @@ name: Mythveil hosted renderer
 # Include the current animation timeline schema version in offline tests.
 # Check current narrator atempo precision in subtitle tests.
 # Validate current punctuation and speaker-turn pause timings.
+# Verify mode-specific visual script contracts after content-profile application.
 run-name: Mythveil ${{ inputs.job_id || 'validation' }} / ${{ inputs.engine || 'validate' }}
 
 on:
