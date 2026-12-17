@@ -19,10 +19,10 @@ on:
         required: true
         default: integration/director-stickstage-foundation
         type: string
-      request_b64:
-        description: Base64-encoded JSON containing job_id and approved script object (validation-only uses e30=)
+      request_ref:
+        description: Private Mythveil branch holding the one-time render request
         required: true
-        default: e30=
+        default: render-queue
         type: string
 
 permissions:
@@ -51,6 +51,15 @@ jobs:
           token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
           path: mythveil
           persist-credentials: false
+      - name: Checkout private render request
+        if: inputs.engine == 'stickstage'
+        uses: actions/checkout@v4
+        with:
+          repository: satishsapkota111-stack/Mythveil
+          ref: ${{ inputs.request_ref }}
+          token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+          path: request-store
+          persist-credentials: false
       - name: Validate private Mythveil adapter source
         working-directory: mythveil
         env:
@@ -71,19 +80,23 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Prepare request and pinned renderer
+      - name: Prepare private request and pinned renderer
         if: inputs.engine == 'stickstage'
         env:
-          REQUEST_B64: ${{ inputs.request_b64 }}
           JOB_ID: ${{ inputs.job_id }}
+          REQUEST_REF: ${{ inputs.request_ref }}
         run: |
           python - <<'PY'
-          import base64, json, os, pathlib
-          raw = base64.b64decode(os.environ['REQUEST_B64'], validate=True)
-          data = json.loads(raw)
-          if data.get('job_id') != os.environ['JOB_ID']:
-              raise SystemExit('job_id does not match request payload')
-          pathlib.Path('request.json').write_bytes(raw)
+          import json, os, pathlib, re
+          job=os.environ['JOB_ID']
+          if not re.fullmatch(r'[A-Za-z0-9_-]{3,64}', job):
+              raise SystemExit('Invalid job ID')
+          request=pathlib.Path('request-store')/'render-queue'/'requests'/(job+'.json')
+          data=json.loads(request.read_text(encoding='utf-8'))
+          if data.get('job_id') != job or data.get('engine') != 'stickstage':
+              raise SystemExit('Private request identity or engine mismatch')
+          request_path=pathlib.Path('request.json')
+          request_path.write_bytes(json.dumps(data,ensure_ascii=False).encode('utf-8'))
           PY
           git clone https://github.com/tamtree-ai/stick-stage.git stick-stage
           git -C stick-stage checkout fc57ad91d4058d6cd90beb2a51566bd0d20ed100
@@ -140,6 +153,18 @@ jobs:
               assert hashlib.sha256(a.read_bytes()).hexdigest() == hashlib.sha256(b.read_bytes()).hexdigest(), 'Private asset SHA-256 mismatch: '+name
           print('All private release assets verified.')
           PY
+      - name: Remove completed private queue request
+        if: inputs.engine == 'stickstage'
+        env:
+          GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+          JOB_ID: ${{ inputs.job_id }}
+          REQUEST_REF: ${{ inputs.request_ref }}
+        run: |
+          PATH_IN_REPO="render-queue/requests/${JOB_ID}.json"
+          SHA=$(gh api "repos/satishsapkota111-stack/Mythveil/contents/${PATH_IN_REPO}?ref=${REQUEST_REF}" --jq .sha)
+          gh api --method DELETE "repos/satishsapkota111-stack/Mythveil/contents/${PATH_IN_REPO}" \
+            -f message="Complete hosted render request ${JOB_ID}" \
+            -f sha="${SHA}" -f branch="${REQUEST_REF}"
       - name: Record private receipt
         if: inputs.engine == 'stickstage'
         env:
