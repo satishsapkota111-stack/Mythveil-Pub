@@ -1,0 +1,260 @@
+name: Director native Code Engine Mythveil trial
+
+on:
+  push:
+    branches:
+      - eval/director-native-render
+
+permissions:
+  contents: read
+
+jobs:
+  director-code-engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install free local rendering and voice tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg espeak-ng
+          python -m pip install --upgrade pip
+          python -m pip install Pillow numpy
+
+      - name: Get Stickman Video Director B10 Code Engine
+        run: |
+          git clone --depth 1 https://github.com/doorlessai/stickman-video-director.git /tmp/stickman-video-director
+          mkdir -p /tmp/mythveil-director/animation
+          cp -a /tmp/stickman-video-director/skills/directing-stickman-videos/assets/b10/dark-v20/source/animation/. /tmp/mythveil-director/animation/
+          test -f /tmp/mythveil-director/animation/drawing.py
+          test -f /tmp/mythveil-director/animation/poses.py
+          test -f /tmp/mythveil-director/animation/assets/fonts/Poppins-Bold.ttf
+
+      - name: Author Mythveil story on the native B10 stage
+        run: |
+          cat > /tmp/mythveil-director/animation/mythveil_story.py <<'PY'
+          """Original Mythveil 12-second B10 Code Engine story and cue timeline."""
+          DURATION = 12.0
+          FPS = 60
+          RATIO = "9:16"
+          RESOLUTION = (1080, 1920)
+          BEATS = (
+              {"id": "hook", "start": 0.0, "end": 2.35, "visual": "Two figures enter from opposite sides and face the next step."},
+              {"id": "question", "start": 2.35, "end": 4.65, "speaker": "milo", "line": "What if I take the wrong step?", "voice": "en-us+m3", "speed": 145, "pitch": 40, "gesture": "hand-to-head"},
+              {"id": "answer", "start": 4.75, "end": 7.25, "speaker": "june", "line": "Standing still is a choice too.", "voice": "en-us+f3", "speed": 155, "pitch": 58, "gesture": "point-forward"},
+              {"id": "action", "start": 7.25, "end": 9.15, "visual": "Both figures take two visible, alternating steps toward the lit path."},
+              {"id": "closing", "start": 9.15, "end": 12.0, "caption": "SMALL STEPS. REAL CHANGE."},
+          )
+          VOICE_CUES = (
+              {"id": "dialogue-milo", "start": 2.35, "end": 4.65, "text": "What if I take the wrong step?", "voice": "en-us+m3", "speed": 145, "pitch": 40},
+              {"id": "dialogue-june", "start": 4.75, "end": 7.25, "text": "Standing still is a choice too.", "voice": "en-us+f3", "speed": 155, "pitch": 58},
+          )
+          PY
+
+          cat > /tmp/mythveil-director/animation/render_mythveil.py <<'PY'
+          """Mythveil story rendered with Stickman Video Director's B10 code primitives."""
+          import argparse, math, subprocess, time
+          from pathlib import Path
+          from PIL import Image, ImageDraw
+          from drawing import Painter, WHITE, GREEN, GOLD, ease, mix, text_sprite, font
+          from poses import limb, ik
+          from scene_assets import head
+          from mythveil_story import DURATION, FPS, BEATS, VOICE_CUES
+
+          ROOT = Path(__file__).resolve().parent
+          W, H = 1080, 1920
+          SW, SH = 540, 960
+          CYAN = "#dff8f5"
+          AMBER = "#fff0d6"
+          NIGHT = "#101a2c"
+          FLOOR = 805
+
+          class Stage(Painter):
+              def __init__(self, im):
+                  super().__init__(im)
+                  self.scale = im.width / SW
+
+          def centered(p, y, spans, size, alpha=1.0):
+              src = text_sprite(tuple(spans), round(size*p.scale), True).copy()
+              if alpha < 0.999:
+                  src.putalpha(src.getchannel("A").point(lambda v: round(v*alpha)))
+              px, py = p.p((SW/2, y))
+              p.im.paste(src, (round(px-src.width/2), round(py-src.height/2)), src)
+
+          def gradient():
+              im = Image.new("RGB", (W,H))
+              d = ImageDraw.Draw(im)
+              top=(16,26,44); mid=(39,60,82); bottom=(112,91,82)
+              for y in range(H):
+                  q=y/(H-1)
+                  if q<.68:
+                      a=q/.68; c=tuple(round(top[i]*(1-a)+mid[i]*a) for i in range(3))
+                  else:
+                      a=(q-.68)/.32; c=tuple(round(mid[i]*(1-a)+bottom[i]*a) for i in range(3))
+                  d.line((0,y,W,y),fill=c)
+              return im
+
+          def draw_background(p,t):
+              dawn=ease((t-6.8)/4.4)
+              # Stars fade as dawn arrives; their positions remain fixed.
+              for i in range(44):
+                  x=(i*83+31)%SW; y=(i*137+29)%510
+                  r=1.0+(i%3)*.45
+                  p.ellipse((x-r,y-r,x+r,y+r),"#d7e3ee",a=(1-dawn)*(.35+.15*math.sin(t*1.5+i)))
+              sun_y=mix(570,390,dawn)
+              p.glow(270,sun_y,180,"#f4c98e",.11+.16*dawn)
+              p.ellipse((216,sun_y-54,324,sun_y+54),"#f2c98e",a=.80)
+              # Layered silhouettes, horizon and a path that brightens into the ending.
+              p.poly([(0,735),(92,680),(160,728),(260,675),(370,724),(465,670),(540,720),(540,960),(0,960)],"#172b3a")
+              p.rect((0,FLOOR,SW,SH),"#172638")
+              p.path([("M",270,SH),("C",260,900,250,850,270,795)],stroke="#d8b78a",width=2.2,a=.25+.7*dawn)
+              p.line([(0,FLOOR),(SW,FLOOR)],"#b6a18b",1.1,a=.24+.55*dawn)
+              # A few distant warm windows establish a lived-in world.
+              for x,y in [(48,708),(74,716),(452,704),(486,712)]:
+                  p.rect((x,y,x+10,y+13),"#edc58d",a=.25+.45*dawn)
+
+          def walk_amount(t):
+              first=ease(t/.45)*(1-ease((t-2.05)/.45))
+              second=ease((t-7.15)/.45)*(1-ease((t-9.05)/.45))
+              return max(first,second)
+
+          def actor_x(t,side):
+              if side=="left":
+                  return mix(88,188,ease(t/2.15)) + 47*ease((t-7.25)/1.8)
+              return mix(452,352,ease(t/2.15)) - 47*ease((t-7.25)/1.8)
+
+          def draw_actor(p,t,side):
+              left=side=="left"
+              x=actor_x(t,side)
+              walk=walk_amount(t)
+              phase=t*math.tau*1.65+(0 if left else math.pi)
+              bob=2.2*math.sin(phase*2)*walk
+              hip=(x,FLOOR-85+bob)
+              shoulder=(x,FLOOR-165+bob)
+              head_xy=(x,FLOOR-214+bob)
+              # A slight forward lean during the second walk gives the steps purpose.
+              lean=ease((t-7.25)/.6)*(1-ease((t-9.0)/.4))
+              hip=(hip[0]+(4 if left else -4)*lean,hip[1])
+              shoulder=(shoulder[0]+(7 if left else -7)*lean,shoulder[1])
+              head_xy=(head_xy[0]+(8 if left else -8)*lean,head_xy[1])
+              halo="#72d9e8" if left else "#efc58a"
+              p.glow(x,head_xy[1],88,halo,.13)
+              p.glow(x,hip[1]-45,118,halo,.075)
+              # Native B10 faceless rounded head and softly luminous white body.
+              leg_swing=math.sin(phase)*23*walk
+              foot_a=(x-27+leg_swing,FLOOR)
+              foot_b=(x+27-leg_swing,FLOOR)
+              knee_a=ik(hip,foot_a,53,53,-1)
+              knee_b=ik(hip,foot_b,53,53,-1)
+              limb(p,[hip,knee_a,foot_a],[7.2,6.0,5.4],CYAN if left else AMBER,.16)
+              limb(p,[hip,knee_b,foot_b],[7.2,6.0,5.4],CYAN if left else AMBER,.16)
+              limb(p,[(x-1,shoulder[1]),shoulder,hip],[6.0,8.0,8.0],CYAN if left else AMBER,.16)
+              worry=left and 2.45<=t<4.65
+              point=not left and 4.75<=t<7.25
+              if worry:
+                  hand1=(x-40,head_xy[1]+3); elbow1=ik(shoulder,hand1,44,44,1)
+                  hand2=(x+47,shoulder[1]+42); elbow2=ik(shoulder,hand2,44,44,-1)
+              elif point:
+                  hand1=(x-44,shoulder[1]+42); elbow1=ik(shoulder,hand1,44,44,1)
+                  hand2=(x-106,shoulder[1]+12); elbow2=ik(shoulder,hand2,44,44,-1)
+              else:
+                  swing=math.sin(phase)*18*walk
+                  hand1=(x-48+swing,shoulder[1]+38)
+                  hand2=(x+48-swing,shoulder[1]+38)
+                  elbow1=ik(shoulder,hand1,44,44,1)
+                  elbow2=ik(shoulder,hand2,44,44,-1)
+              c=CYAN if left else AMBER
+              limb(p,[shoulder,elbow1,hand1],[5.7,5.0,4.3],c,.14)
+              limb(p,[shoulder,elbow2,hand2],[5.7,5.0,4.3],c,.14)
+              head(p,*head_xy,28,c,tilt=(-5 if worry else 2 if point else 0))
+              # Small floor contact shadow grounds the feet.
+              p.ellipse((x-49,FLOOR-2,x+49,FLOOR+5),"#07111c",a=.36)
+
+          def speech_bubble(p,t,which):
+              if which=="milo" and not 2.35<=t<4.7:return
+              if which=="june" and not 4.75<=t<7.25:return
+              if which=="milo":
+                  x,y,w,h=25,430,490,120
+                  lines=("What if I take the","wrong step?")
+                  tail=(132,550,108,577,164,551)
+              else:
+                  x,y,w,h=26,430,488,120
+                  lines=("Standing still is a","choice too.")
+                  tail=(400,550,426,577,370,551)
+              p.rect((x,y,x+w,y+h),"#f4f6f7","#a7bdc6",1.5,18)
+              p.poly([(tail[0],tail[1]),(tail[2],tail[3]),(tail[4],tail[5])],"#f4f6f7")
+              for i,line_text in enumerate(lines):
+                  centered(p,y+42+i*42,[(line_text,"#17283b")],22,1)
+              # Subtle entry pop is tied to the dialogue cue, not a slideshow transition.
+              age=t-(2.35 if which=="milo" else 4.75)
+              if age<.16:
+                  pass
+
+          def frame(t):
+              im=gradient();p=Stage(im)
+              draw_background(p,t)
+              # A short title hook clears before the first spoken line.
+              if t<2.25:
+                  centered(p,190,[("THE NEXT STEP",WHITE)],36,ease(t/.28)*(1-ease((t-1.95)/.3)))
+              draw_actor(p,t,"left")
+              draw_actor(p,t,"right")
+              if 2.35<=t<4.7:speech_bubble(p,t,"milo")
+              if 4.75<=t<7.25:speech_bubble(p,t,"june")
+              if t>=9.15:
+                  a=ease((t-9.15)/.38)
+                  p.rect((34,610,506,738),"#0b1727",a=.78*a,radius=18)
+                  centered(p,655,[("SMALL STEPS.",WHITE)],31,a)
+                  centered(p,705,[("REAL CHANGE.",GOLD)],31,a)
+              centered(p,925,[("MYTHVEIL  ·  IDEAS IN MOTION","#c0cfda")],10,ease((t-10.4)/.5))
+              return im
+
+          def main():
+              parser=argparse.ArgumentParser()
+              parser.add_argument("--output",type=Path,required=True)
+              args=parser.parse_args()
+              args.output.parent.mkdir(parents=True,exist_ok=True)
+              cmd=["ffmpeg","-hide_banner","-loglevel","error","-y","-f","rawvideo","-pix_fmt","rgb24",
+                   "-s",f"{W}x{H}","-r",str(FPS),"-i","pipe:0","-an","-c:v","libx264",
+                   "-preset","medium","-crf","18","-pix_fmt","yuv420p","-movflags","+faststart",str(args.output)]
+              start=time.time()
+              proc=subprocess.Popen(cmd,stdin=subprocess.PIPE)
+              for i in range(round(DURATION*FPS)):
+                  proc.stdin.write(frame(i/FPS).tobytes())
+                  if i%120==0:print(f"B10 native frame {i}/{round(DURATION*FPS)} ({time.time()-start:.1f}s)",flush=True)
+              proc.stdin.close()
+              if proc.wait()!=0:raise RuntimeError("B10 FFmpeg picture render failed")
+              print(f"Native B10 picture render complete: {args.output}",flush=True)
+
+          if __name__=="__main__":main()
+          PY
+
+      - name: Render the original 12-second scene at native 60 fps
+        run: |
+          mkdir -p /tmp/director-artifacts
+          python /tmp/mythveil-director/animation/render_mythveil.py --output /tmp/director-artifacts/director-native-picture.mp4
+          ffprobe -v error -show_entries format=duration:stream=codec_name,width,height,r_frame_rate -of json /tmp/director-artifacts/director-native-picture.mp4
+
+      - name: Create two free local character voices and mix audio
+        run: |
+          espeak-ng -v en-us+m3 -s 145 -p 40 -w /tmp/director-artifacts/milo.wav "What if I take the wrong step?"
+          espeak-ng -v en-us+f3 -s 155 -p 58 -w /tmp/director-artifacts/june.wav "Standing still is a choice too."
+          ffmpeg -hide_banner -loglevel error -y \
+            -i /tmp/director-artifacts/director-native-picture.mp4 \
+            -i /tmp/director-artifacts/milo.wav \
+            -i /tmp/director-artifacts/june.wav \
+            -f lavfi -t 12 -i "sine=frequency=110:sample_rate=48000" \
+            -f lavfi -t 12 -i "sine=frequency=165:sample_rate=48000" \
+            -filter_complex "[1:a]adelay=2350|2350,volume=1.0[a0];[2:a]adelay=4750|4750,volume=1.0[a1];[3:a]volume=0.035[a2];[4:a]volume=0.018[a3];[a0][a1][a2][a3]amix=inputs=4:normalize=0,alimiter=limit=0.92[a]" \
+            -map 0:v:0 -map "[a]" -t 12 -c:v copy -c:a aac -b:a 160k -movflags +faststart \
+            /tmp/director-artifacts/04-director-native-mythveil-12s.mp4
+          ffprobe -v error -show_entries format=duration:stream=codec_name,width,height,r_frame_rate -of json /tmp/director-artifacts/04-director-native-mythveil-12s.mp4
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: director-native-code-engine-mythveil-12s
+          path: /tmp/director-artifacts/04-director-native-mythveil-12s.mp4
