@@ -91,7 +91,7 @@ jobs:
           python engine/tests/test_adaptive_scene_planning.py
           PYTHONPATH=engine python -m unittest discover -s engine/tests -v
           python tests/test_pipeline_test_harness.py
-          git -C mythveil fetch --no-tags origin bridge-prep
+          git fetch --no-tags origin bridge-prep
           python tools/guardian_tests.py
           PYTHONPATH=multibot python tools/supervisor_adoption_tests.py
           python tools/bot_health_tests.py
