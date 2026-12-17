@@ -255,4 +255,4 @@ jobs:
             -f message="Complete hosted render request ${JOB_ID}" \
             -f sha="${SHA}" -f branch="${REQUEST_REF}"
 
-# Validation trigger note: rerun after prompt policy wording assertion alignment.
+# Validation trigger note: rerun after restoring mode-specific compact prompt contracts.
