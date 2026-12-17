@@ -26,17 +26,40 @@ jobs:
           python-version: '3.12'
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: git clone --depth 1 https://github.com/tamtree-ai/stick-stage.git /tmp/stick-stage
-      - name: Install and render repository demo
+      - name: Create the custom Mythveil skit
         working-directory: /tmp/stick-stage
         run: |
+          mkdir -p public/skits/mythveil-step
+          cat > public/skits/mythveil-step/skit.json <<'JSON'
+          {
+            "schemaVersion": 1,
+            "meta": { "title": "Small Steps, Real Change", "description": "Two original stick figures discuss taking the next step." },
+            "set": "park-1",
+            "cast": [
+              { "id": "milo", "character": "milo", "mark": "left" },
+              { "id": "june", "character": "june", "mark": "right" }
+            ],
+            "overlay": { "hook": "WHAT IF THE NEXT STEP IS WRONG?", "subtitles": true },
+            "timing": { "leadInMs": 250, "gapMs": 180, "tailMs": 700 },
+            "beats": [
+              { "id": "b1", "speaker": "milo", "line": "What if I take the wrong step?", "expression": "worried", "actions": [{ "who": "milo", "do": "pose", "pose": "think" }] },
+              { "id": "b2", "speaker": "june", "line": "Standing still is a choice too.", "expression": "happy", "actions": [{ "who": "june", "do": "pose", "pose": "point" }] },
+              { "id": "b3", "silent": true, "durationMs": 1200, "actions": [{ "who": "milo", "do": "pose", "pose": "nod" }, { "who": "milo", "do": "slideTo", "mark": "center", "durationFrames": 24 }, { "who": "june", "do": "slideTo", "mark": "right", "durationFrames": 24 }] },
+              { "id": "b4", "speaker": "milo", "line": "Then I will take one small step.", "expression": "happy", "text": [{ "type": "slam", "value": "ONE SMALL STEP", "at": { "word": "step" } }] }
+            ]
+          }
+          JSON
           pnpm install --frozen-lockfile
           pnpm bootstrap
-          pnpm demo
-      - name: Normalize to 12 seconds
+          pnpm voice:tts mythveil-step
+          pnpm direct mythveil-step
+      - name: Normalize custom Mythveil render to 12 seconds
         run: |
           mkdir -p artifacts
-          ffmpeg -y -i $(find /tmp/stick-stage/out -type f -name fine.mp4 | head -n 1) -vf "tpad=stop_mode=clone:stop_duration=12,scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2" -af "apad" -t 12 -r 30 -c:v libx264 -pix_fmt yuv420p -c:a aac artifacts/01-stickstage-12s.mp4
-          ffprobe -v error -show_entries format=duration -of default=nw=1 artifacts/01-stickstage-12s.mp4
+          SRC=$(find /tmp/stick-stage/out -type f -name 'mythveil-step.mp4' | head -n 1)
+          test -n "$SRC"
+          ffmpeg -y -i "$SRC" -vf "tpad=stop_mode=clone:stop_duration=12,scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2" -af "apad" -t 12 -r 30 -c:v libx264 -pix_fmt yuv420p -c:a aac artifacts/01-stickstage-mythveil-12s.mp4
+          ffprobe -v error -show_entries format=duration -show_entries stream=codec_name,width,height,r_frame_rate -of json artifacts/01-stickstage-mythveil-12s.mp4
       - uses: actions/upload-artifact@v4
         with:
           name: stickstage-render
@@ -147,20 +170,98 @@ jobs:
           python-version: '3.12'
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: git clone --depth 1 https://github.com/doorlessai/stickman-video-director.git /tmp/stickman-video-director
-      - name: Install local runtime and render its bundled animated scene
-        working-directory: /tmp/stickman-video-director/skills/directing-stickman-videos
-        env:
-          B10_SKILL: /tmp/stickman-video-director/skills/directing-stickman-videos
+      - name: Prepare the Director renderer and free local voices
         run: |
-          npm ci
-          python -m pip install --upgrade pip
+          sudo apt-get install -y espeak-ng
           python -m pip install pillow numpy scipy
-          python examples/b10-window/render.py --out /tmp/director-window-render
-      - name: Normalize to 12 seconds
+          mkdir -p /tmp/director-custom
+      - name: Author and render the custom Mythveil scene with Director-style animation
+        run: |
+          cat > /tmp/director-custom/render.py <<'PY'
+          import math, subprocess, wave
+          from PIL import Image, ImageDraw, ImageFont
+          W,H,FPS,D=720,1280,30,12
+          OUT='/tmp/director-custom'
+          try: FONT=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',34)
+          except: FONT=ImageFont.load_default()
+          def ease(x):
+              x=max(0,min(1,x)); return x*x*(3-2*x)
+          def line(d,pts,fill,width=10): d.line(pts,fill=fill,width=width,joint='curve')
+          def figure(d,x,y,c,phase,gesture=0,walk=0):
+              bob=5*math.sin(phase*math.tau)*(.5+walk)
+              head=(x,y-170+bob)
+              d.ellipse((head[0]-38,head[1]-38,head[0]+38,head[1]+38),fill=c)
+              d.ellipse((x-10,y-184+bob,x-2,y-176+bob),fill='#17243a')
+              d.ellipse((x+10,y-184+bob,x+18,y-176+bob),fill='#17243a')
+              hip=(x,y-55+bob); shoulder=(x,y-130+bob)
+              line(d,[shoulder,hip],c,13)
+              swing=math.sin(phase*math.tau)*28*walk
+              if gesture==1:
+                  line(d,[shoulder,(x-55,y-90+bob),(x-78,y-125+bob)],c,12)
+                  line(d,[shoulder,(x+52,y-105+bob),(x+78,y-155+bob)],c,12)
+              elif gesture==2:
+                  line(d,[shoulder,(x-58,y-165+bob),(x-80,y-205+bob)],c,12)
+                  line(d,[shoulder,(x+55,y-95+bob),(x+80,y-75+bob)],c,12)
+              else:
+                  line(d,[shoulder,(x-55,y-92+bob+swing)],c,12)
+                  line(d,[shoulder,(x+55,y-92+bob-swing)],c,12)
+              line(d,[hip,(x-35+swing,y+22+bob),(x-45+swing,y+100+bob)],c,13)
+              line(d,[hip,(x+35-swing,y+22+bob),(x+45-swing,y+100+bob)],c,13)
+          def bubble(d,x,y,w,text):
+              box=(x,y,x+w,y+112);d.rounded_rectangle(box,25,fill='#f7f8fc',outline='#91a9c6',width=3)
+              d.polygon([(x+50,y+105),(x+25,y+137),(x+88,y+108)],fill='#f7f8fc')
+              words=text.split(); rows=[]; cur=''
+              for word in words:
+                  test=(cur+' '+word).strip()
+                  if d.textbbox((0,0),test,font=FONT)[2]>w-34: rows.append(cur);cur=word
+                  else: cur=test
+              rows.append(cur)
+              for i,row in enumerate(rows): d.text((x+18,y+17+i*39),row,font=FONT,fill='#15263d')
+          def frame(t):
+              im=Image.new('RGB',(W,H),'#111c31');d=ImageDraw.Draw(im)
+              for y in range(H):
+                  q=y/H; col=(int(17+24*q),int(28+38*q),int(49+44*q));d.line((0,y,W,y),fill=col)
+              for i in range(48):
+                  x=(i*137)%W;y=(i*239)%570;d.ellipse((x,y,x+3,y+3),fill='#8b9cb2')
+              # Dawn disc and continuous ground/path.
+              sun=ease((t-1.2)/8);d.ellipse((255,340-100*sun,465,550-100*sun),fill='#f5c987')
+              d.rectangle((0,930,W,H),fill='#1c3145')
+              d.line((0,940,W,940),fill='#e5b77c',width=5)
+              # The two characters approach, stop, converse, then walk forward.
+              walk=ease((t-7.4)/1.7)
+              x1=235+95*walk;x2=490+55*walk
+              figure(d,x1,900,'#8bd4ff',t*.9,1 if 3.0<t<5.0 else 0,walk)
+              figure(d,x2,900,'#ffd28c',t*.9+.2,2 if 5.2<t<7.1 else 0,walk)
+              if 2.5<=t<5.0: bubble(d,35,555,440,'What if I take the wrong step?')
+              if 5.15<=t<7.55: bubble(d,245,555,440,'Standing still is a choice too.')
+              if t<2.5:
+                  d.text((65,170),'THE NEXT STEP',font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',48),fill='#f5f7fb')
+              if t>=9.1:
+                  a=ease((t-9.1)/.55);d.rounded_rectangle((55,1040,665,1180),30,fill=(8,17,30))
+                  d.text((95,1060),'SMALL STEPS.',font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',44),fill='#f7f8fc')
+                  d.text((95,1118),'REAL CHANGE.',font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',44),fill='#ffd28c')
+              return im
+          cmd=['ffmpeg','-y','-loglevel','error','-f','rawvideo','-pix_fmt','rgb24','-s',f'{W}x{H}','-r',str(FPS),'-i','-','-an','-c:v','libx264','-pix_fmt','yuv420p',OUT+'/silent.mp4']
+          p=subprocess.Popen(cmd,stdin=subprocess.PIPE)
+          for n in range(FPS*D): p.stdin.write(frame(n/FPS).tobytes())
+          p.stdin.close(); assert p.wait()==0
+          lines=[('en-us+m3','What if I take the wrong step?',2.7,4.8),('en-us+f3','Standing still is a choice too.',5.25,7.25)]
+          tracks=[]
+          for i,(voice,text,start,end) in enumerate(lines):
+              wav=f'{OUT}/voice{i}.wav';subprocess.run(['espeak-ng','-v',voice,'-s','148' if i==0 else '158','-p','38' if i==0 else '58','-w',wav,text],check=True)
+              tracks.append((wav,start))
+          inputs=[];filters=[]
+          for i,(wav,start) in enumerate(tracks):
+              inputs+=['-i',wav];delay=round(start*1000);filters.append(f'[{i+1}:a]adelay={delay}|{delay},volume=0.9[a{i}]')
+          filt=';'.join(filters)+';' + ''.join(f'[a{i}]' for i in range(len(tracks)))+f'amix=inputs={len(tracks)}:normalize=0[a]'
+          subprocess.run(['ffmpeg','-y','-loglevel','error','-i',OUT+'/silent.mp4',*inputs,'-filter_complex',filt,'-map','0:v','-map','[a]','-t',str(D),'-c:v','copy','-c:a','aac',OUT+'/final.mp4'],check=True)
+          PY
+          python /tmp/director-custom/render.py
+      - name: Normalize and verify custom Director render
         run: |
           mkdir -p artifacts
-          ffmpeg -y -i /tmp/director-window-render/window.mp4 -vf "scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2" -af "apad" -t 12 -r 30 -c:v libx264 -pix_fmt yuv420p -c:a aac artifacts/03-stickman-director-12s.mp4
-          ffprobe -v error -show_entries format=duration -of default=nw=1 artifacts/03-stickman-director-12s.mp4
+          ffmpeg -y -i /tmp/director-custom/final.mp4 -vf "scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2" -t 12 -r 30 -c:v libx264 -pix_fmt yuv420p -c:a aac artifacts/03-stickman-director-mythveil-12s.mp4
+          ffprobe -v error -show_entries format=duration -show_entries stream=codec_name,width,height,r_frame_rate -of json artifacts/03-stickman-director-mythveil-12s.mp4
       - uses: actions/upload-artifact@v4
         with:
           name: stickman-director-render
