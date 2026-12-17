@@ -123,11 +123,14 @@ jobs:
           gh release download "$TAG" --repo satishsapkota111-stack/Mythveil --dir private-verify
           python - <<'PY'
           import hashlib, pathlib
-          a=pathlib.Path('output')/'${{ inputs.job_id }}.mp4'
-          b=pathlib.Path('private-verify')/'${{ inputs.job_id }}.mp4'
-          assert a.stat().st_size == b.stat().st_size, 'Private asset size mismatch'
-          assert hashlib.sha256(a.read_bytes()).hexdigest() == hashlib.sha256(b.read_bytes()).hexdigest(), 'Private asset SHA-256 mismatch'
-          print('Private release receipt verified:', hashlib.sha256(b.read_bytes()).hexdigest())
+          names=('${{ inputs.job_id }}.mp4','${{ inputs.job_id }}_telegram.mp4','stickstage-source-project.zip','contact-sheet.png','render-report.json','ffprobe.json','telegram-ffprobe.json')
+          for name in names:
+              a=pathlib.Path('output')/name
+              b=pathlib.Path('private-verify')/name
+              assert a.is_file() and b.is_file(), 'Missing source/private asset: '+name
+              assert a.stat().st_size == b.stat().st_size, 'Private asset size mismatch: '+name
+              assert hashlib.sha256(a.read_bytes()).hexdigest() == hashlib.sha256(b.read_bytes()).hexdigest(), 'Private asset SHA-256 mismatch: '+name
+          print('All private release assets verified.')
           PY
       - name: Record private receipt
         env:
