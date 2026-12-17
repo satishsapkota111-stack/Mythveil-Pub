@@ -4,3 +4,6 @@ Temporary isolated Stickmen validation snapshot is active; this repository conta
 
 
 Temporary validation now compiles the production audio and animation handoff modules and runs isolated voice-profile and measured-dialogue contracts.
+
+
+Temporary full-build validation is running from a selective private-source mirror.
