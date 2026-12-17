@@ -9,6 +9,7 @@ name: Mythveil hosted renderer
 # Verify mode-specific visual script contracts after content-profile application.
 # Check the applied Cf script contract rather than the pre-profile style.
 # Assert Director provider on every special workflow job creation path.
+# Verify the current cultural-motif guard phrase in the shared prompt.
 run-name: Mythveil ${{ inputs.job_id || 'validation' }} / ${{ inputs.engine || 'validate' }}
 
 on:
