@@ -72,12 +72,10 @@ jobs:
         run: python -m pip install --disable-pip-version-check Pillow
       - name: Ensure FFmpeg is available for media smoke tests
         run: |
-          if command -v ffmpeg >/dev/null 2>&1 && command -v ffprobe >/dev/null 2>&1; then
-            ffmpeg -version | head -n 1
-          else
-            sudo apt-get update -qq
-            sudo apt-get install -y ffmpeg
-          fi
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg espeak-ng
+          ffmpeg -version | head -n 1
+          espeak-ng --version | head -n 1
       - name: Validate private Mythveil adapter source
         working-directory: mythveil
         env:
