@@ -49,6 +49,14 @@ jobs:
           token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
           path: mythveil
           persist-credentials: false
+      - name: Validate private Mythveil adapter source
+        working-directory: mythveil
+        env:
+          PYTHONPATH: engine
+        run: |
+          python -m compileall -q engine tools
+          python -m unittest engine.tests.test_external_renderer_contract engine.tests.test_content_profiles engine.tests.test_stickstage_adapter -v
+          python -m json.tool engine/config/renderers.json >/dev/null
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
