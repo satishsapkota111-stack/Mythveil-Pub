@@ -66,7 +66,7 @@ jobs:
       - name: Normalize to 12 seconds
         run: |
           mkdir -p artifacts
-          ffmpeg -y -i /tmp/motionforge-benchmark.mp4 -vf "tpad=stop_mode=clone:stop_duration=12,scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2" -af "apad" -t 12 -r 30 -c:v libx264 -pix_fmt yuv420p -c:a aac artifacts/02-motionforge-12s.mp4
+          ffmpeg -y -i /tmp/motionforge-benchmark.mp4 -f lavfi -i anullsrc=channel_layout=stereo:sample_rate=48000 -map 0:v:0 -map 1:a:0 -vf "tpad=stop_mode=clone:stop_duration=12,scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2" -t 12 -r 30 -c:v libx264 -pix_fmt yuv420p -c:a aac artifacts/02-motionforge-12s.mp4
           ffprobe -v error -show_entries format=duration -of default=nw=1 artifacts/02-motionforge-12s.mp4
       - uses: actions/upload-artifact@v4
         with:
