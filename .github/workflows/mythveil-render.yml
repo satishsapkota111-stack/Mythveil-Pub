@@ -7,6 +7,7 @@ name: Mythveil hosted renderer
 # Check current narrator atempo precision in subtitle tests.
 # Validate current punctuation and speaker-turn pause timings.
 # Verify mode-specific visual script contracts after content-profile application.
+# Check the applied Cf script contract rather than the pre-profile style.
 run-name: Mythveil ${{ inputs.job_id || 'validation' }} / ${{ inputs.engine || 'validate' }}
 
 on:
