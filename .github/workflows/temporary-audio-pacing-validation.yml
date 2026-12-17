@@ -1,0 +1,26 @@
+name: Temporary Mythveil audio pacing validation
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audio-contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install media tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install --upgrade pip
+      - name: Compile audio pipeline
+        run: |
+          python -m py_compile engine/pipeline/production.py engine/pipeline/animation_2d.py
+          ffmpeg -hide_banner -h filter=aresample 2>&1 | grep -q soxr
+      - name: Run voice and pacing contracts
+        run: PYTHONPATH=engine python -m unittest engine.tests.test_audio_voice_effects -v
