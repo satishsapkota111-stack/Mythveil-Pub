@@ -12,8 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 ENGINE = ROOT / "engine"
 if str(ENGINE) not in sys.path:
     sys.path.insert(0, str(ENGINE))
-from pipeline import agnes_renderer, agnes_queue_monitor, how_pipeline, whatif_pipeline, why_pipeline, osatura_renderer
-from pipeline.workflow_routing import AGNES_RENDERER, OSATURA_RENDERER, renderer_for_workflow
+from pipeline import agnes_renderer, agnes_queue_monitor, how_pipeline, whatif_pipeline, why_pipeline
+from pipeline.workflow_routing import AGNES_RENDERER, STICKMEN_RENDERER, renderer_for_workflow
 from pipeline.agnes_renderer import AgnesAPIError, _result_url, _scene_prompt, _settings_from_mapping, _split_scene_duration, _video_id
 
 
@@ -212,9 +212,9 @@ def run_tests() -> None:
 
 
 def run_workflow_contract_tests() -> None:
-    assert renderer_for_workflow("how") == OSATURA_RENDERER
-    assert renderer_for_workflow("whatif") == OSATURA_RENDERER
-    assert renderer_for_workflow("creator", "An") == OSATURA_RENDERER
+    assert renderer_for_workflow("how") == STICKMEN_RENDERER
+    assert renderer_for_workflow("whatif") == STICKMEN_RENDERER
+    assert renderer_for_workflow("creator", "An") == STICKMEN_RENDERER
     assert renderer_for_workflow("creator", "Ag") == AGNES_RENDERER
     assert callable(agnes_renderer.render_agnes_workflow_clips)
     renderer_source = Path(agnes_renderer.__file__).read_text(encoding="utf-8")
