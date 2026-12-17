@@ -1,0 +1,94 @@
+name: Director full native B10 renderer replay
+
+on:
+  push:
+    branches:
+      - eval/director-full-native-b10
+
+permissions:
+  contents: read
+
+jobs:
+  native-b10-replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout isolated evaluation branch
+        uses: actions/checkout@v4
+
+      - name: Install native rendering dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          python -m pip install --upgrade pip
+          python -m pip install Pillow numpy
+
+      - name: Fetch the unmodified Director repository
+        run: |
+          git clone https://github.com/doorlessai/stickman-video-director.git /tmp/director
+          cd /tmp/director
+          git checkout 8830d6d0a7372e00a848d8fb5939072a97307e1f
+          test "$(git rev-parse HEAD)" = "8830d6d0a7372e00a848d8fb5939072a97307e1f"
+          mkdir -p /tmp/director-evaluation
+          cp -a skills/directing-stickman-videos/assets/b10/dark-v20/source /tmp/director-evaluation/source
+          cp skills/directing-stickman-videos/assets/b10/dark-v20/reference.mp4 /tmp/director-evaluation/reference.mp4
+          printf 'Director repo commit: %s\n' "$(git rev-parse HEAD)" > /tmp/director-evaluation/BUILD-REPORT.txt
+          printf 'Renderer: untouched B10 dark-v20 source/build_video.py\n' >> /tmp/director-evaluation/BUILD-REPORT.txt
+          printf 'No source patches, alternate renderer, external image API, or paid service.\n' >> /tmp/director-evaluation/BUILD-REPORT.txt
+
+      - name: Run Director's own full B10 build command
+        working-directory: /tmp/director-evaluation/source
+        run: |
+          python -m pip install -r requirements.txt
+          python -B build_video.py --output /tmp/director-evaluation/director-native-b10-rebuilt.mp4
+
+      - name: Verify the actual native output and generate review frames
+        run: |
+          set -euo pipefail
+          ffmpeg -hide_banner -loglevel error -i /tmp/director-evaluation/director-native-b10-rebuilt.mp4 -f null -
+          ffprobe -v error -show_entries format=duration:stream=codec_name,width,height,r_frame_rate,avg_frame_rate,channels,sample_rate -of json /tmp/director-evaluation/director-native-b10-rebuilt.mp4 > /tmp/director-evaluation/ffprobe.json
+          python - <<'PY'
+          import json, subprocess
+          from pathlib import Path
+          from PIL import Image, ImageDraw
+          root=Path('/tmp/director-evaluation')
+          info=json.loads((root/'ffprobe.json').read_text())
+          streams=info['streams']
+          video=next(s for s in streams if s['codec_name']=='h264')
+          audio=next(s for s in streams if s['codec_name']=='aac')
+          duration=float(info['format']['duration'])
+          assert (video['width'],video['height'])==(1080,1920),video
+          assert video['r_frame_rate']=='60/1',video
+          assert abs(duration-16.0)<0.04,duration
+          assert audio.get('channels')==2,audio
+          times=[0.25,1.5,3.0,4.5,6.0,7.5,9.0,10.5,12.0,13.5,14.5,15.75]
+          thumbs=[]
+          for t in times:
+              out=root/f'frame-{t:.2f}.jpg'
+              subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-ss',str(t),'-i',str(root/'director-native-b10-rebuilt.mp4'),'-frames:v','1','-vf','scale=270:480',str(out)],check=True)
+              im=Image.open(out).convert('RGB')
+              thumbs.append((t,im.copy()))
+              out.unlink()
+          sheet=Image.new('RGB',(1080,3*510),(18,24,34))
+          draw=ImageDraw.Draw(sheet)
+          for i,(t,im) in enumerate(thumbs):
+              x=(i%4)*270;y=(i//4)*510
+              sheet.paste(im,(x,y+24))
+              draw.text((x+8,y+6),f'{t:.2f}s',fill='white')
+          sheet.save(root/'native-b10-contact-sheet.jpg',quality=94)
+          (root/'BUILD-REPORT.txt').write_text((root/'BUILD-REPORT.txt').read_text()+
+              '\nNative output technical verification: PASS\nDuration: %.3f s\nVideo: %s x %s at %s fps\nAudio: AAC, %s Hz, %s channels\nFull FFmpeg decode: PASS\n' %
+              (duration,video['width'],video['height'],video['r_frame_rate'],audio.get('sample_rate'),audio.get('channels')))
+          print((root/'BUILD-REPORT.txt').read_text())
+          print((root/'ffprobe.json').read_text())
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: director-full-native-b10-replay
+          path: |
+            /tmp/director-evaluation/director-native-b10-rebuilt.mp4
+            /tmp/director-evaluation/reference.mp4
+            /tmp/director-evaluation/native-b10-contact-sheet.jpg
+            /tmp/director-evaluation/BUILD-REPORT.txt
+            /tmp/director-evaluation/ffprobe.json
