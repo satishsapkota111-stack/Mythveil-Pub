@@ -12,6 +12,7 @@ name: Mythveil hosted renderer
 # Verify the current cultural-motif guard phrase in the shared prompt.
 # Run the current Cf/An/St and Director/StickStage AI pipeline contracts.
 # The routing contract test now checks Director, StickStage and Cf renderer IDs.
+# Offline animation suite is migrated to Director and StickStage rather than Ostaura/Agnes.
 # Keep mode-independent idea prompts shared; mode-specific contracts begin at script planning.
 # Local idea prompts carry mode-specific visual profiles while remote discovery stays shared.
 run-name: Mythveil ${{ inputs.job_id || 'validation' }} / ${{ inputs.engine || 'validate' }}
