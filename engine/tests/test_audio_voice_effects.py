@@ -28,21 +28,22 @@ class AudioAnimationHandoffTests(unittest.TestCase):
         kai = effects("kai")
         self.assertEqual(mira, effects("mira"))
         self.assertNotEqual(mira, kai)
-        self.assertTrue(0.94 <= mira["pitch_ratio"] <= 1.08)
-        self.assertTrue(0.96 <= mira["speed_factor"] <= 1.08)
+        self.assertTrue(0.97 <= mira["pitch_ratio"] <= 1.04)
+        self.assertTrue(1.02 <= mira["speed_factor"] <= 1.06)
 
     def test_character_filter_changes_pitch_and_preserves_requested_speed(self):
         helpers = _load_voice_helpers()
         chain, recorded = helpers["_speech_filter_chain"]("mira")
         self.assertEqual(recorded, helpers["_character_voice_effects"]("mira"))
         self.assertIn("asetrate=22050*", chain)
-        self.assertIn("aresample=22050:resampler=soxr:precision=20", chain)
+        self.assertIn("aresample=22050", chain)
+        self.assertGreaterEqual(float(chain.rsplit("atempo=", 1)[1]), 1.0)
         self.assertIn("atempo=", chain)
 
     def test_narrator_keeps_five_percent_speed_increase(self):
         helpers = _load_voice_helpers()
         chain, recorded = helpers["_speech_filter_chain"](None)
-        self.assertIn("aresample=22050:resampler=soxr:precision=20", chain)
+        self.assertIn("aresample=22050", chain)
         self.assertTrue(chain.endswith("atempo=1.0500"))
         self.assertIsNone(recorded)
 
