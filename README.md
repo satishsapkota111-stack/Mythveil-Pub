@@ -1,6 +1,6 @@
 # Mythveil-Pub
 
-Temporary audio pacing validation source is staged for a short-lived GitHub Actions check.
+Temporary isolated Stickmen validation snapshot is active; this repository contains only the renderer and focused tests required for the current check.
 
 
-Temporary audio pacing validation now includes a regenerated speech sample.
+Temporary validation now compiles the production audio and animation handoff modules and runs isolated voice-profile and measured-dialogue contracts.
