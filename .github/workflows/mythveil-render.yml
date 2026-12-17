@@ -127,7 +127,8 @@ jobs:
           import hashlib, json, os, pathlib, subprocess
           job=os.environ['JOB_ID']
           video=pathlib.Path('private-verify')/(job+'.mp4')
-          receipt={"job_id":job,"private_repository":"satishsapkota111-stack/Mythveil","release_tag":"mythveil-render-"+job,"asset":job+'.mp4',"bytes":video.stat().st_size,"output_sha256":hashlib.sha256(video.read_bytes()).hexdigest(),"status":"private_receipt_verified","human_review_required":True}
+          telegram=pathlib.Path('private-verify')/(job+'_telegram.mp4')
+          receipt={"job_id":job,"private_repository":"satishsapkota111-stack/Mythveil","release_tag":"mythveil-render-"+job,"asset":job+'.mp4',"bytes":video.stat().st_size,"output_sha256":hashlib.sha256(video.read_bytes()).hexdigest(),"telegram_asset":telegram.name,"telegram_bytes":telegram.stat().st_size,"telegram_sha256":hashlib.sha256(telegram.read_bytes()).hexdigest(),"status":"private_receipt_verified","human_review_required":True}
           pathlib.Path('private-verify/private-receipt.json').write_text(json.dumps(receipt,indent=2)+'\\n')
           subprocess.run(['gh','release','upload','mythveil-render-'+job,'private-verify/private-receipt.json','--repo','satishsapkota111-stack/Mythveil'],check=True)
           print(json.dumps(receipt))
