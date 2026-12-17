@@ -254,3 +254,5 @@ jobs:
           gh api --method DELETE "repos/satishsapkota111-stack/Mythveil/contents/${PATH_IN_REPO}" \
             -f message="Complete hosted render request ${JOB_ID}" \
             -f sha="${SHA}" -f branch="${REQUEST_REF}"
+
+# Validation trigger note: rerun after prompt policy wording assertion alignment.
