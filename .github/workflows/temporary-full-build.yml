@@ -2,6 +2,8 @@ name: Temporary Mythveil full build and validation
 on:
   push:
     branches: [temporary-mythveil-full-build]
+    paths:
+      - '.github/workflows/temporary-full-build.yml'
   workflow_dispatch:
 permissions:
   contents: read
