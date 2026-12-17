@@ -5,6 +5,7 @@ name: Mythveil hosted renderer
 # Verify the retired-provider recovery lock uses the Cf/An/St registry.
 # Include the current animation timeline schema version in offline tests.
 # Check current narrator atempo precision in subtitle tests.
+# Validate current punctuation and speaker-turn pause timings.
 run-name: Mythveil ${{ inputs.job_id || 'validation' }} / ${{ inputs.engine || 'validate' }}
 
 on:
