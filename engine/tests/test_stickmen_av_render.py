@@ -40,15 +40,15 @@ class StickmenAudioVideoSmokeTests(unittest.TestCase):
                 "character_id": speaker,
                 "expression": "happy",
                 "action": "speaks and gestures",
-                "speaking_intervals": [{"start": 0.2, "end": 2.55}],
+                "speaking_intervals": [{"start": 0.07, "end": 0.91}],
                 "keyframes": [
                     {"t": 0.0, "x": 0.5, "y": 0.76, "pose": "talk", "action": "speaks"},
-                    {"t": 1.0, "x": 0.58, "y": 0.76, "pose": "talk", "action": "gestures"},
+                    {"t": 0.55, "x": 0.62, "y": 0.76, "pose": "wave", "action": "waves"},
                 ],
             }],
             "dialogue_lines": [{
                 "speaker_id": speaker, "text": spoken_text,
-                "start": 0.2, "end": 2.55,
+                "start": 0.07, "end": 0.91,
             }],
         }
 
