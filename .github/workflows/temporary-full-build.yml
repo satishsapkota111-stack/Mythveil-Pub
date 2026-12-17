@@ -42,3 +42,5 @@ jobs:
         run: python tools/ai_pipeline_contract_tests.py
 
 # Dependency-complete staging trigger.
+
+# Re-run after complete offline dependencies are staged.
