@@ -84,8 +84,12 @@ jobs:
       - name: Verify local MP4 before private transfer
         run: |
           test -s "output/${{ inputs.job_id }}.mp4"
+          test -s "output/${{ inputs.job_id }}_telegram.mp4"
           ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate \
             -of json "output/${{ inputs.job_id }}.mp4" > output/ffprobe.json
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate \
+            -of json "output/${{ inputs.job_id }}_telegram.mp4" > output/telegram-ffprobe.json
+          test "$(stat -c %s "output/${{ inputs.job_id }}_telegram.mp4")" -le 48000000
           python - <<'PY'
           import json, pathlib
           p=json.loads(pathlib.Path('output/ffprobe.json').read_text())
@@ -100,7 +104,7 @@ jobs:
           JOB_ID: ${{ inputs.job_id }}
         run: |
           TAG="mythveil-render-${JOB_ID}"
-          gh release create "$TAG" output/"${JOB_ID}.mp4" output/render-report.json output/ffprobe.json \
+          gh release create "$TAG" output/"${JOB_ID}.mp4" output/"${JOB_ID}_telegram.mp4" output/render-report.json output/ffprobe.json output/telegram-ffprobe.json \
             --repo satishsapkota111-stack/Mythveil \
             --title "Mythveil render ${JOB_ID}" \
             --notes "Hosted renderer output. Human video review and existing Mythveil approvals are still required."
