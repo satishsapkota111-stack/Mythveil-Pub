@@ -46,3 +46,5 @@ jobs:
 # Re-run after complete offline dependencies are staged.
 
 # Re-run after adding the shared idea-delivery implementation.
+
+# Re-run after removing obsolete renderer contract assumptions.
