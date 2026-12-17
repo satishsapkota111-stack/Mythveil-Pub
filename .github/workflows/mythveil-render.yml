@@ -1,7 +1,7 @@
 name: Mythveil hosted renderer
 # Validation source is the isolated private rollout candidate; no production branch merge occurs here.
 # The offline suite asserts Director provider snapshots for all special workflows.
-# Validate current candidate commit.
+# Validate current candidate commit via billing-independent public runner.
 # Verify the retired-provider recovery lock uses the Cf/An/St registry.
 # Include the current animation timeline schema version in offline tests.
 # Check current narrator atempo precision in subtitle tests.
