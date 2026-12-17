@@ -21,7 +21,7 @@ on:
       source_ref:
         description: Private Mythveil source branch or commit
         required: true
-        default: integration/director-stickstage-foundation
+        default: hosted-renderer-rollout-candidate
         type: string
       request_ref:
         description: Private Mythveil branch holding the one-time render request
