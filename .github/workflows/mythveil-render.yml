@@ -3,6 +3,7 @@ name: Mythveil hosted renderer
 # The offline suite asserts Director provider snapshots for all special workflows.
 # Validate current candidate commit via billing-independent public runner.
 # Revalidate after explicit Cf/An creator duration contract fix.
+# Revalidate compact prompt regression after retired mascot contract cleanup.
 # Verify the retired-provider recovery lock uses the Cf/An/St registry.
 # Include the current animation timeline schema version in offline tests.
 # Check current narrator atempo precision in subtitle tests.
