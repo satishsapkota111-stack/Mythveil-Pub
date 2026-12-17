@@ -1,0 +1,131 @@
+name: Mythveil hosted renderer
+
+on:
+  workflow_dispatch:
+    inputs:
+      engine:
+        description: Renderer lane
+        required: true
+        type: choice
+        options: [stickstage]
+      job_id:
+        description: Mythveil job ID
+        required: true
+        type: string
+      source_ref:
+        description: Private Mythveil source branch or commit
+        required: true
+        default: integration/director-stickstage-foundation
+        type: string
+      request_b64:
+        description: Base64-encoded JSON containing job_id and approved script object
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+authorizations: {}
+
+concurrency:
+  group: mythveil-render-${{ inputs.job_id }}
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Validate required private transfer credential
+        env:
+          PRIVATE_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+        run: test -n "$PRIVATE_TOKEN" || { echo 'MYTHVEIL_PRIVATE_TOKEN secret is required for private checkout and private delivery.'; exit 1; }
+      - name: Checkout temporary public worker repository
+        uses: actions/checkout@v4
+      - name: Checkout private Mythveil source
+        uses: actions/checkout@v4
+        with:
+          repository: satishsapkota111-stack/Mythveil
+          ref: ${{ inputs.source_ref }}
+          token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+          path: mythveil
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Enable pnpm
+        run: corepack enable
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare request and pinned renderer
+        env:
+          REQUEST_B64: ${{ inputs.request_b64 }}
+          JOB_ID: ${{ inputs.job_id }}
+        run: |
+          python - <<'PY'
+          import base64, json, os, pathlib
+          raw = base64.b64decode(os.environ['REQUEST_B64'], validate=True)
+          data = json.loads(raw)
+          if data.get('job_id') != os.environ['JOB_ID']:
+              raise SystemExit('job_id does not match request payload')
+          pathlib.Path('request.json').write_bytes(raw)
+          PY
+          git clone https://github.com/tamtree-ai/stick-stage.git stick-stage
+          git -C stick-stage checkout fc57ad91d4058d6cd90beb2a51566bd0d20ed100
+      - name: Render on hosted runner
+        run: |
+          python mythveil/tools/remote_render_worker.py \
+            --engine '${{ inputs.engine }}' \
+            --request request.json \
+            --workspace "$GITHUB_WORKSPACE" \
+            --output "$GITHUB_WORKSPACE/output"
+      - name: Verify local MP4 before private transfer
+        run: |
+          test -s "output/${{ inputs.job_id }}.mp4"
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate \
+            -of json "output/${{ inputs.job_id }}.mp4" > output/ffprobe.json
+          python - <<'PY'
+          import json, pathlib
+          p=json.loads(pathlib.Path('output/ffprobe.json').read_text())
+          assert p.get('streams'), 'No video stream found'
+          s=p['streams'][0]
+          assert s.get('codec_name') == 'h264', s
+          assert s.get('width',0) >= 360 and s.get('height',0) >= 640, s
+          PY
+      - name: Transfer verified output into private Mythveil release
+        env:
+          GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+          JOB_ID: ${{ inputs.job_id }}
+        run: |
+          TAG="mythveil-render-${JOB_ID}"
+          gh release create "$TAG" output/"${JOB_ID}.mp4" output/render-report.json output/ffprobe.json \
+            --repo satishsapkota111-stack/Mythveil \
+            --title "Mythveil render ${JOB_ID}" \
+            --notes "Hosted renderer output. Human video review and existing Mythveil approvals are still required."
+          mkdir -p private-verify
+          gh release download "$TAG" --repo satishsapkota111-stack/Mythveil --dir private-verify
+          python - <<'PY'
+          import hashlib, pathlib
+          a=pathlib.Path('output')/'${{ inputs.job_id }}.mp4'
+          b=pathlib.Path('private-verify')/'${{ inputs.job_id }}.mp4'
+          assert a.stat().st_size == b.stat().st_size, 'Private asset size mismatch'
+          assert hashlib.sha256(a.read_bytes()).hexdigest() == hashlib.sha256(b.read_bytes()).hexdigest(), 'Private asset SHA-256 mismatch'
+          print('Private release receipt verified:', hashlib.sha256(b.read_bytes()).hexdigest())
+          PY
+      - name: Record private receipt
+        env:
+          GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+          JOB_ID: ${{ inputs.job_id }}
+        run: |
+          python - <<'PY'
+          import hashlib, json, os, pathlib, subprocess
+          job=os.environ['JOB_ID']
+          video=pathlib.Path('private-verify')/(job+'.mp4')
+          receipt={"job_id":job,"private_repository":"satishsapkota111-stack/Mythveil","release_tag":"mythveil-render-"+job,"asset":job+'.mp4',"bytes":video.stat().st_size,"output_sha256":hashlib.sha256(video.read_bytes()).hexdigest(),"status":"private_receipt_verified","human_review_required":True}
+          pathlib.Path('private-verify/private-receipt.json').write_text(json.dumps(receipt,indent=2)+'\\n')
+          subprocess.run(['gh','release','upload','mythveil-render-'+job,'private-verify/private-receipt.json','--repo','satishsapkota111-stack/Mythveil'],check=True)
+          print(json.dumps(receipt))
+          PY
