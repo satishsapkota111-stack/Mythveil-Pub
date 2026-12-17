@@ -31,9 +31,11 @@ def _has_spoken_content(text):
 
 def _character_voice_effects(speaker_id):
     """Stable, restrained pitch/speed variation for each character identity."""
+    # Keep every character's tempo at or above natural speed; sub-1.0
+    # atempo stretches speech and can sound sluggish or granular on short lines.
     presets = (
-        (0.94, 0.98), (0.97, 1.04), (1.00, 1.08),
-        (1.03, 0.96), (1.06, 1.02), (1.08, 1.06),
+        (0.97, 1.02), (0.985, 1.03), (1.00, 1.04),
+        (1.015, 1.04), (1.03, 1.05), (1.04, 1.06),
     )
     digest = hashlib.sha256(str(speaker_id).encode("utf-8")).digest()
     pitch_ratio, speed_factor = presets[int.from_bytes(digest[:4], "big") % len(presets)]
@@ -44,7 +46,7 @@ def _speech_filter_chain(speaker_id):
     """Pitch-shift via sample-rate conversion, then compensate tempo to isolate pitch."""
     if not speaker_id:
         return (
-            "aresample=22050:resampler=soxr:precision=20,"
+            "aresample=22050,"
             f"atempo={NARRATION_SPEED_FACTOR:.4f}"
         ), None
     effects = _character_voice_effects(speaker_id)
@@ -52,7 +54,7 @@ def _speech_filter_chain(speaker_id):
     tempo = effects["speed_factor"] / pitch
     filters = (
         f"asetrate=22050*{pitch:.5f},"
-        "aresample=22050:resampler=soxr:precision=20,"
+        "aresample=22050,"
         f"atempo={tempo:.5f}"
     )
     return filters, effects
