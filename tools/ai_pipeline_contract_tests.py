@@ -371,22 +371,22 @@ def test_cf_an_mode_compatibility() -> None:
 
 def test_creator_renderer_dispatch_matches_locked_mode() -> None:
     from unittest.mock import patch
-    with patch("pipeline.osatura_renderer.render_osatura_video", return_value="osatura.mp4") as osatura, \
+    with patch("pipeline.stickmen_renderer.render_stickmen_video", return_value="stickmen.mp4") as stickmen, \
          patch("pipeline.orchestrator.render_illustrated_2d_video", return_value="cf.mp4") as cf, \
          patch("pipeline.agnes_renderer.render_agnes_video", return_value="agnes.mp4") as agnes:
-        assert _render_creator_video("job-an", STICKMEN_RENDERER, False) == "osatura.mp4"
-        osatura.assert_called_once_with("job-an")
+        assert _render_creator_video("job-an", STICKMEN_RENDERER, False) == "stickmen.mp4"
+        stickmen.assert_called_once_with("job-an")
         cf.assert_not_called()
         agnes.assert_not_called()
-        osatura.reset_mock()
+        stickmen.reset_mock()
         assert _render_creator_video("job-cf", CF_RENDERER, False) == "cf.mp4"
         cf.assert_called_once_with("job-cf")
-        osatura.assert_not_called()
+        stickmen.assert_not_called()
         cf.reset_mock()
         assert _render_creator_video("job-ag", AGNES_RENDERER, True) == "agnes.mp4"
         agnes.assert_called_once_with("job-ag")
         cf.assert_not_called()
-        osatura.assert_not_called()
+        stickmen.assert_not_called()
 
 
 def test_special_workflows_use_code_defined_generators_and_replaceable_adapters() -> None:
@@ -394,7 +394,7 @@ def test_special_workflows_use_code_defined_generators_and_replaceable_adapters(
                  "whatif_documentary", "why", "why_documentary")
     for workflow in workflows:
         assert renderer_for_workflow(workflow) == STICKMEN_RENDERER
-        # Special jobs are frozen to OSATURA. Stale standard-renderer
+        # Special jobs are frozen to Stickmen. Stale standard-renderer
         # snapshots must fail closed rather than silently switching providers.
         assert renderer_for_workflow(workflow, "An") == STICKMEN_RENDERER
         for invalid_mode in ("Cf", "Ag"):
