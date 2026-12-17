@@ -85,18 +85,21 @@ jobs:
         run: |
           test -s "output/${{ inputs.job_id }}.mp4"
           test -s "output/${{ inputs.job_id }}_telegram.mp4"
-          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate \
+          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,r_frame_rate \
             -of json "output/${{ inputs.job_id }}.mp4" > output/ffprobe.json
-          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate \
+          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,r_frame_rate \
             -of json "output/${{ inputs.job_id }}_telegram.mp4" > output/telegram-ffprobe.json
           test "$(stat -c %s "output/${{ inputs.job_id }}_telegram.mp4")" -le 48000000
           python - <<'PY'
           import json, pathlib
-          p=json.loads(pathlib.Path('output/ffprobe.json').read_text())
-          assert p.get('streams'), 'No video stream found'
-          s=p['streams'][0]
-          assert s.get('codec_name') == 'h264', s
-          assert s.get('width',0) >= 360 and s.get('height',0) >= 640, s
+          for file in ('output/ffprobe.json','output/telegram-ffprobe.json'):
+              p=json.loads(pathlib.Path(file).read_text())
+              streams=p.get('streams',[])
+              video=next((s for s in streams if s.get('codec_type')=='video'),None)
+              audio=next((s for s in streams if s.get('codec_type')=='audio'),None)
+              assert video and video.get('codec_name')=='h264', (file,streams)
+              assert video.get('width',0)*16 == video.get('height',0)*9, (file,video)
+              assert audio and audio.get('codec_name')=='aac', (file,streams)
           PY
       - name: Transfer verified output into private Mythveil release
         env:
