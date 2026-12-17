@@ -48,3 +48,5 @@ jobs:
 # Re-run after adding the shared idea-delivery implementation.
 
 # Re-run after removing obsolete renderer contract assumptions.
+
+# Full build retry with the agent contract source present.
