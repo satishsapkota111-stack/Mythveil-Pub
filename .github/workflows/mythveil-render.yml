@@ -1,4 +1,5 @@
 name: Mythveil hosted renderer
+# Validation source is the isolated private rollout candidate; no production branch merge occurs here.
 run-name: Mythveil ${{ inputs.job_id || 'validation' }} / ${{ inputs.engine || 'validate' }}
 
 on:
