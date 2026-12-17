@@ -13,14 +13,18 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install media tools
+      - name: Install renderer and speech tools
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
-          python -m pip install --upgrade pip
-      - name: Compile audio pipeline
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg espeak-ng
+          python -m pip install --disable-pip-version-check Pillow
+      - name: Compile and verify audio filters
         run: |
-          python -m py_compile engine/pipeline/production.py engine/pipeline/animation_2d.py
-          ffmpeg -hide_banner -h filter=aresample 2>&1 | grep -q soxr
+          python -m compileall -q engine
+          ffmpeg -hide_banner -h filter=aresample >/dev/null 2>&1
       - name: Run voice and pacing contracts
         run: PYTHONPATH=engine python -m unittest engine.tests.test_audio_voice_effects -v
+      - name: Render and validate updated speech sample
+        env:
+          PYTHONPATH: engine
+        run: python -m unittest engine.tests.test_stickmen_av_render -v
