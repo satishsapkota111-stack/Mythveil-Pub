@@ -1,0 +1,106 @@
+name: Three-renderer Mythveil benchmark
+
+on:
+  push:
+    branches:
+      - eval/three-renderer-video-tests
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stickstage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: git clone --depth 1 https://github.com/tamtree-ai/stick-stage.git /tmp/stick-stage
+      - name: Install and render repository demo
+        working-directory: /tmp/stick-stage
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm bootstrap
+          pnpm demo
+      - name: Normalize to 12 seconds
+        run: |
+          mkdir -p artifacts
+          ffmpeg -y -i /tmp/stick-stage/out/fine.mp4 -vf "tpad=stop_mode=clone:stop_duration=12,scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2" -af "apad" -t 12 -r 30 -c:v libx264 -pix_fmt yuv420p -c:a aac artifacts/01-stickstage-12s.mp4
+          ffprobe -v error -show_entries format=duration -of default=nw=1 artifacts/01-stickstage-12s.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stickstage-render
+          path: artifacts/01-stickstage-12s.mp4
+
+  motionforge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: git clone --depth 1 https://github.com/aykutucesai/motionforge.git /tmp/motionforge
+      - name: Install HyperFrames engine and scaffold a native scene
+        working-directory: /tmp/motionforge
+        run: |
+          npm install --no-save hyperframes@latest gsap
+          chmod +x engines/hyperframes/scripts/new-scene.sh
+          engines/hyperframes/scripts/new-scene.sh mythveil-benchmark
+      - name: Render MotionForge native starter scene
+        working-directory: /tmp/motionforge/scenes/mythveil-benchmark
+        run: |
+          npx hyperframes lint
+          npx hyperframes render -o /tmp/motionforge-benchmark.mp4
+      - name: Normalize to 12 seconds
+        run: |
+          mkdir -p artifacts
+          ffmpeg -y -i /tmp/motionforge-benchmark.mp4 -vf "tpad=stop_mode=clone:stop_duration=12,scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2" -af "apad" -t 12 -r 30 -c:v libx264 -pix_fmt yuv420p -c:a aac artifacts/02-motionforge-12s.mp4
+          ffprobe -v error -show_entries format=duration -of default=nw=1 artifacts/02-motionforge-12s.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: motionforge-render
+          path: artifacts/02-motionforge-12s.mp4
+
+  stickman-director:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: git clone --depth 1 https://github.com/doorlessai/stickman-video-director.git /tmp/stickman-video-director
+      - name: Install local runtime and render its bundled animated scene
+        working-directory: /tmp/stickman-video-director/skills/directing-stickman-videos
+        env:
+          B10_SKILL: /tmp/stickman-video-director/skills/directing-stickman-videos
+        run: |
+          npm ci
+          python -m pip install --upgrade pip
+          python -m pip install pillow numpy scipy
+          python examples/b10-window/render.py --out /tmp/director-window-render
+      - name: Normalize to 12 seconds
+        run: |
+          mkdir -p artifacts
+          ffmpeg -y -i /tmp/director-window-render/window.mp4 -vf "scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2" -af "apad" -t 12 -r 30 -c:v libx264 -pix_fmt yuv420p -c:a aac artifacts/03-stickman-director-12s.mp4
+          ffprobe -v error -show_entries format=duration -of default=nw=1 artifacts/03-stickman-director-12s.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stickman-director-render
+          path: artifacts/03-stickman-director-12s.mp4
