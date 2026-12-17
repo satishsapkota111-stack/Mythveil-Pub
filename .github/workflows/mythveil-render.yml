@@ -1,4 +1,5 @@
 name: Mythveil hosted renderer
+run-name: Mythveil ${{ inputs.job_id }} / ${{ inputs.engine }}
 
 on:
   workflow_dispatch:
@@ -24,8 +25,6 @@ on:
 
 permissions:
   contents: read
-
-authorizations: {}
 
 concurrency:
   group: mythveil-render-${{ inputs.job_id }}
