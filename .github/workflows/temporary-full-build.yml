@@ -1,0 +1,40 @@
+name: Temporary Mythveil full build and validation
+on:
+  push:
+    branches: [temporary-mythveil-full-build]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  full-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install system media tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg espeak-ng
+      - name: Install Python dependencies
+        run: python -m pip install --disable-pip-version-check Pillow
+      - name: Compile staged engine
+        run: python -m compileall -q engine tools creator
+      - name: Run Stickmen renderer tests
+        env:
+          PYTHONPATH: engine
+        run: python -m unittest engine.tests.test_stickmen_renderer -v
+      - name: Run audio and dialogue tests
+        env:
+          PYTHONPATH: engine
+        run: python -m unittest engine.tests.test_audio_voice_effects -v
+      - name: Render actual audio-video smoke test
+        env:
+          PYTHONPATH: engine
+        run: python -m unittest engine.tests.test_stickmen_av_render -v
+      - name: Run workflow routing contracts
+        run: python tools/workflow_routing_contract_tests.py
+      - name: Run story and pipeline contracts
+        run: python tools/ai_pipeline_contract_tests.py
