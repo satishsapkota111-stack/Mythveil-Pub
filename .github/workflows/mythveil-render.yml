@@ -8,7 +8,7 @@ on:
         description: Renderer lane
         required: true
         type: choice
-        options: [stickstage]
+        options: [validate, stickstage]
       job_id:
         description: Mythveil job ID
         required: true
@@ -58,16 +58,19 @@ jobs:
           python -m unittest engine.tests.test_external_renderer_contract engine.tests.test_content_profiles engine.tests.test_stickstage_adapter engine.tests.test_stickmen_routing -v
           python -m json.tool engine/config/renderers.json >/dev/null
       - name: Set up Node
+        if: inputs.engine == 'stickstage'
         uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Enable pnpm
+        if: inputs.engine == 'stickstage'
         run: corepack enable
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Prepare request and pinned renderer
+        if: inputs.engine == 'stickstage'
         env:
           REQUEST_B64: ${{ inputs.request_b64 }}
           JOB_ID: ${{ inputs.job_id }}
@@ -83,6 +86,7 @@ jobs:
           git clone https://github.com/tamtree-ai/stick-stage.git stick-stage
           git -C stick-stage checkout fc57ad91d4058d6cd90beb2a51566bd0d20ed100
       - name: Render on hosted runner
+        if: inputs.engine == 'stickstage'
         run: |
           python mythveil/tools/remote_render_worker.py \
             --engine '${{ inputs.engine }}' \
@@ -90,6 +94,7 @@ jobs:
             --workspace "$GITHUB_WORKSPACE" \
             --output "$GITHUB_WORKSPACE/output"
       - name: Verify local MP4 before private transfer
+        if: inputs.engine == 'stickstage'
         run: |
           test -s "output/${{ inputs.job_id }}.mp4"
           test -s "output/${{ inputs.job_id }}_telegram.mp4"
@@ -110,6 +115,7 @@ jobs:
               assert audio and audio.get('codec_name')=='aac', (file,streams)
           PY
       - name: Transfer verified output into private Mythveil release
+        if: inputs.engine == 'stickstage'
         env:
           GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
           JOB_ID: ${{ inputs.job_id }}
@@ -133,6 +139,7 @@ jobs:
           print('All private release assets verified.')
           PY
       - name: Record private receipt
+        if: inputs.engine == 'stickstage'
         env:
           GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
           JOB_ID: ${{ inputs.job_id }}
