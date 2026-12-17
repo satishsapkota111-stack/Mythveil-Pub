@@ -7,3 +7,5 @@ Temporary validation now compiles the production audio and animation handoff mod
 
 
 Temporary full-build validation is running from a selective private-source mirror.
+
+Dependency staging pass 2.
