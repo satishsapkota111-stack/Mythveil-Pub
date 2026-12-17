@@ -51,7 +51,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: satishsapkota111-stack/Mythveil
-          ref: ${{ inputs.source_ref || 'integration/director-stickstage-foundation' }}
+          ref: ${{ inputs.source_ref || 'hosted-renderer-rollout-candidate' }}
           token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
           path: mythveil
           persist-credentials: false
@@ -64,6 +64,20 @@ jobs:
           token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
           path: request-store
           persist-credentials: false
+      - name: Set up Python for complete private source validation
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install offline validation dependency
+        run: python -m pip install --disable-pip-version-check Pillow
+      - name: Ensure FFmpeg is available for media smoke tests
+        run: |
+          if command -v ffmpeg >/dev/null 2>&1 && command -v ffprobe >/dev/null 2>&1; then
+            ffmpeg -version | head -n 1
+          else
+            sudo apt-get update -qq
+            sudo apt-get install -y ffmpeg
+          fi
       - name: Validate private Mythveil adapter source
         working-directory: mythveil
         env:
@@ -73,6 +87,31 @@ jobs:
           python -m compileall -q engine tools
           python -m unittest engine.tests.test_external_renderer_contract engine.tests.test_content_profiles engine.tests.test_stickstage_adapter engine.tests.test_stickmen_routing engine.tests.test_remote_renderer_client -v
           python -m json.tool engine/config/renderers.json >/dev/null
+      - name: Run full Mythveil offline validation suite
+        working-directory: mythveil
+        run: |
+          python engine/tests/test_adaptive_scene_planning.py
+          PYTHONPATH=engine python -m unittest discover -s engine/tests -v
+          python tests/test_pipeline_test_harness.py
+          python tools/guardian_tests.py
+          PYTHONPATH=multibot python tools/supervisor_adoption_tests.py
+          python tools/bot_health_tests.py
+          python tools/telegram_runtime_tests.py
+          python tools/agent_queue_tests.py
+          python tools/source_integrity_tests.py
+          python tools/how_whatif_contract_tests.py
+          PYTHONPATH=creator/inbox python tools/idea_delivery_contract_tests.py
+          python tools/ai_pipeline_contract_tests.py
+          python tools/workflow_routing_contract_tests.py
+          python tools/mythveil_agent_report_outbox_tests.py
+          bash -n tools/install_termux_agent.sh
+          python -m py_compile tools/mythveil_agent.py tools/mythveil_agent_watchdog.py tools/runit_adopt.py
+          python tools/mythveil_agent_watchdog_tests.py
+          python tools/runit_adopt_tests.py
+          python tools/headroom_adapter_tests.py
+          python tools/animation_2d_tests.py
+          PYTHONPATH=engine python -m unittest engine.tests.test_stickmen_renderer engine.tests.test_stickmen_routing -v
+          python tools/animation_2d_preview.py
       - name: Set up Node
         if: inputs.engine == 'stickstage'
         uses: actions/setup-node@v4
