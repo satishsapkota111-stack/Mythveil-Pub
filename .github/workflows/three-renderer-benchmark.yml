@@ -35,7 +35,7 @@ jobs:
       - name: Normalize to 12 seconds
         run: |
           mkdir -p artifacts
-          ffmpeg -y -i /tmp/stick-stage/out/fine.mp4 -vf "tpad=stop_mode=clone:stop_duration=12,scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2" -af "apad" -t 12 -r 30 -c:v libx264 -pix_fmt yuv420p -c:a aac artifacts/01-stickstage-12s.mp4
+          ffmpeg -y -i $(find /tmp/stick-stage/out -type f -name fine.mp4 | head -n 1) -vf "tpad=stop_mode=clone:stop_duration=12,scale=720:1280:force_original_aspect_ratio=decrease,pad=720:1280:(ow-iw)/2:(oh-ih)/2" -af "apad" -t 12 -r 30 -c:v libx264 -pix_fmt yuv420p -c:a aac artifacts/01-stickstage-12s.mp4
           ffprobe -v error -show_entries format=duration -of default=nw=1 artifacts/01-stickstage-12s.mp4
       - uses: actions/upload-artifact@v4
         with:
@@ -58,6 +58,67 @@ jobs:
           npm install --no-save hyperframes@latest gsap
           chmod +x engines/hyperframes/scripts/new-scene.sh
           engines/hyperframes/scripts/new-scene.sh mythveil-benchmark
+          cat > scenes/mythveil-benchmark/index.html <<'HTML'
+          <!doctype html>
+          <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=1080,height=1920">
+          <script src="assets/vendor/gsap.min.js"></script>
+          <style>
+          *{box-sizing:border-box}html,body{margin:0;width:1080px;height:1920px;overflow:hidden;background:#101a2b;color:#fff;font-family:Inter,Arial,sans-serif}
+          #root{position:relative;width:1080px;height:1920px;overflow:hidden;background:linear-gradient(180deg,#101a2b 0%,#263b59 64%,#f1a66d 100%)}
+          .star{position:absolute;width:8px;height:8px;border-radius:50%;background:#fff;opacity:.65}
+          #sun{position:absolute;width:420px;height:420px;border-radius:50%;background:#ffd28c;left:330px;top:550px;opacity:0;box-shadow:0 0 100px #ffd28c}
+          #headline{position:absolute;top:180px;width:100%;text-align:center;font-size:76px;font-weight:800;letter-spacing:3px;opacity:0}
+          #sub{position:absolute;top:290px;width:100%;text-align:center;font-size:36px;color:#c8d9ee;opacity:0}
+          .figure{position:absolute;top:880px;width:260px;height:500px;opacity:0}
+          #left{left:170px}#right{left:650px}
+          .bubble{position:absolute;top:650px;width:440px;padding:30px 34px;border-radius:34px;background:#fff;color:#18263a;font-size:40px;line-height:1.25;font-weight:700;opacity:0;box-shadow:0 18px 50px #07101f66}
+          #bubbleA{left:80px}#bubbleB{right:70px}
+          #ground{position:absolute;left:0;right:0;top:1370px;height:550px;background:linear-gradient(180deg,#273f53,#142438)}
+          #path{position:absolute;left:0;right:0;top:1410px;height:14px;background:#f5c58d;opacity:0}
+          #final{position:absolute;left:70px;right:70px;top:1530px;text-align:center;font-size:62px;line-height:1.2;font-weight:900;letter-spacing:2px;opacity:0}
+          #tag{position:absolute;bottom:90px;width:100%;text-align:center;color:#b8c9de;font-size:28px;letter-spacing:8px;opacity:0}
+          </style></head><body>
+          <div id="root" data-composition-id="main" data-start="0" data-duration="12" data-width="1080" data-height="1920">
+            <div class="star" style="left:130px;top:410px"></div><div class="star" style="left:850px;top:330px"></div><div class="star" style="left:740px;top:520px"></div>
+            <div id="sun"></div><div id="headline">THE NEXT STEP</div><div id="sub">A tiny choice can change the direction.</div>
+            <div id="ground"></div><div id="path"></div>
+            <svg id="left" class="figure" viewBox="0 0 260 500" aria-label="blue stick figure">
+              <g stroke="#8bd4ff" stroke-width="22" stroke-linecap="round" fill="none">
+                <circle cx="130" cy="72" r="48" fill="#8bd4ff" stroke="none"/><path d="M130 126 L130 300 M130 165 L58 245 M130 165 L205 230 M130 300 L72 455 M130 300 L190 455"/>
+              </g><circle cx="113" cy="65" r="7" fill="#17324b"/><circle cx="146" cy="65" r="7" fill="#17324b"/>
+            </svg>
+            <svg id="right" class="figure" viewBox="0 0 260 500" aria-label="gold stick figure">
+              <g stroke="#ffd28c" stroke-width="22" stroke-linecap="round" fill="none">
+                <circle cx="130" cy="72" r="48" fill="#ffd28c" stroke="none"/><path d="M130 126 L130 300 M130 165 L58 230 M130 165 L205 245 M130 300 L72 455 M130 300 L190 455"/>
+              </g><circle cx="113" cy="65" r="7" fill="#49331d"/><circle cx="146" cy="65" r="7" fill="#49331d"/>
+            </svg>
+            <div id="bubbleA" class="bubble">What if I take the wrong step?</div>
+            <div id="bubbleB" class="bubble">Standing still is a choice too.</div>
+            <div id="final">SMALL STEPS.<br>REAL CHANGE.</div><div id="tag">MYTHVEIL · IDEAS IN MOTION</div>
+          </div>
+          <script>
+          const tl=gsap.timeline({paused:true});
+          tl.fromTo("#headline",{y:45,opacity:0},{y:0,opacity:1,duration:.6,ease:"power3.out"},.2);
+          tl.fromTo("#sub",{y:20,opacity:0},{y:0,opacity:1,duration:.5},.7);
+          tl.fromTo("#sun",{scale:.6,opacity:0},{scale:1,opacity:.8,duration:1.1,ease:"power2.out"},1.1);
+          tl.fromTo("#left",{x:-160,opacity:0},{x:0,opacity:1,duration:1,ease:"power2.out"},1.4);
+          tl.fromTo("#right",{x:170,opacity:0},{x:0,opacity:1,duration:1,ease:"power2.out"},2.1);
+          tl.fromTo("#bubbleA",{y:30,opacity:0},{y:0,opacity:1,duration:.4},3.1);
+          tl.to("#left",{rotation:-7,transformOrigin:"50% 45%",duration:.35,yoyo:true,repeat:1},4.1);
+          tl.to("#bubbleA",{opacity:0,y:-15,duration:.25},5.0);
+          tl.fromTo("#bubbleB",{y:30,opacity:0},{y:0,opacity:1,duration:.4},5.3);
+          tl.to("#right",{rotation:9,transformOrigin:"50% 45%",duration:.35,yoyo:true,repeat:1},6.0);
+          tl.to(["#bubbleB","#headline","#sub"],{opacity:0,y:-15,duration:.35,stagger:.08},7.1);
+          tl.to("#path",{opacity:1,width:"100%",duration:.4},7.5);
+          tl.to("#left",{x:210,y:-35,duration:1.3,ease:"power1.inOut"},7.8);
+          tl.to("#right",{x:110,y:-35,duration:1.3,ease:"power1.inOut"},8.0);
+          tl.to("#sun",{y:-180,scale:1.18,duration:1.4},8.0);
+          tl.fromTo("#final",{y:35,opacity:0},{y:0,opacity:1,duration:.65},9.2);
+          tl.fromTo("#tag",{opacity:0},{opacity:1,duration:.5},10.6);
+          tl.set({}, {}, 12);
+          window.__timelines=window.__timelines||{};window.__timelines["main"]=tl;tl.seek(0);
+          </script></body></html>
+          HTML
       - name: Render MotionForge native starter scene
         working-directory: /tmp/motionforge/scenes/mythveil-benchmark
         run: |
