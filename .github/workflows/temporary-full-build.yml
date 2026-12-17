@@ -40,3 +40,5 @@ jobs:
         run: python tools/workflow_routing_contract_tests.py
       - name: Run story and pipeline contracts
         run: python tools/ai_pipeline_contract_tests.py
+
+# Dependency-complete staging trigger.
