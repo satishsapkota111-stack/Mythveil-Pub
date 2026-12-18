@@ -140,6 +140,12 @@ jobs:
           python tools/animation_2d_tests.py
           PYTHONPATH=engine python -m unittest engine.tests.test_stickmen_renderer engine.tests.test_stickmen_routing -v
           python tools/animation_2d_preview.py
+      - name: Smoke-test independent native B10 story with measured word captions
+        if: github.event_name == 'push' && env.RENDER_ENGINE == 'validate'
+        working-directory: mythveil
+        env:
+          PYTHONPATH: engine
+        run: python engine/tests/test_director_native_independent_story.py
       - name: Verify Director requires explicit plans and checksum-bound private media
         if: github.event_name == 'push' && env.RENDER_ENGINE == 'validate'
         working-directory: mythveil
@@ -464,12 +470,6 @@ jobs:
                             'collision_gate':'passed','prop_lifecycle_ik':'rendered_and_verified',
                             'invalid_contact_gate':'passed'},indent=2))
           PY
-      - name: Smoke-test independent native B10 story with measured word captions
-        if: github.event_name == 'push' && env.RENDER_ENGINE == 'validate'
-        working-directory: mythveil
-        env:
-          PYTHONPATH: engine
-        run: python engine/tests/test_director_native_independent_story.py
       - name: Prepare private render request
         if: env.RENDER_ENGINE == 'stickstage' || env.RENDER_ENGINE == 'director'
         env:
