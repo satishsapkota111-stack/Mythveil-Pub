@@ -1,0 +1,4 @@
+{
+  "purpose": "private Director re-render with latest B10 handoff animation, contact concurrency checks, narration/ASS mux and correct private source commit provenance",
+  "private_request": "render-queue/requests/director_media_smoke_20261218.json"
+}
