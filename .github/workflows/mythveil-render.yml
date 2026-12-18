@@ -319,3 +319,5 @@ jobs:
 # Native Director B10 smoke render is ephemeral validation only; no private story is released.
 
 # StickStage smoke uses the approved cast but remains ephemeral and is never released.
+
+# Validation rerun marker: director-b10-pipeline-contract-refresh-2026-12-18
