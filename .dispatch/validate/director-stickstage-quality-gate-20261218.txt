@@ -1,0 +1,1 @@
+Validate the collision-safe StickStage adapter and fail-closed Director routing changes. Do not render or release videos.
