@@ -1,0 +1,1 @@
+Validate improved generic Director backgrounds, props, faces and movement against native B10 runtime.
