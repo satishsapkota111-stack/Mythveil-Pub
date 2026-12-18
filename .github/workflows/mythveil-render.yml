@@ -321,3 +321,5 @@ jobs:
 # StickStage smoke uses the approved cast but remains ephemeral and is never released.
 
 # Validation rerun marker: director-b10-pipeline-contract-refresh-2026-12-18
+
+# Validation rerun marker: director-b10-background-render-fix-2026-12-18
