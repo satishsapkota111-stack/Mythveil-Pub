@@ -1,3 +1,3 @@
 Private source ref: hosted-renderer-rollout-candidate
-Purpose: validate story-agnostic renderer contracts. Run full offline suite, Director generic-plan fail-fast guard, hosted StickStage smoke using a catalog-backed set ID, and native B10 fixture validation. Confirm the StickStage adapter resolves arbitrary pinned upstream set assets without adding story-specific assets or registry patches. The fixed Shared Umbrella B10 project is a regression fixture only, not a production renderer.
+Purpose: validate story-agnostic renderer contracts after the neutral office skit smoke request update. Run full offline suite, Director generic-plan fail-fast guard, hosted StickStage smoke with the upstream office-1 catalog set and native B10 regression-fixture validation. Confirm no story-specific Mythveil set or custom component is required.
 No production story render, public release, production routing, or Gallery delivery is requested.
