@@ -1,0 +1,4 @@
+{
+  "purpose": "validate private Director plan handoff, narration WAV, word-level ASS burn-in, B10 prop IK, and StickStage upstream prop catalog contracts",
+  "source_ref": "hosted-renderer-rollout-candidate"
+}
