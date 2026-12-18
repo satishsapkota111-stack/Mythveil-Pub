@@ -1,0 +1,1 @@
+Private source branch hosted-renderer-rollout-candidate; source head 727583fc4c25d6c784d2018eb9d6dd0054c30c49. Native QA showed the group-shot cut at frame 0 is not counted as a punchline camera event. The final group shot now lands at 200ms, preserving a genuine opening shot before the closing group composition. Regression updated. Run full validation and hosted movement smoke.
