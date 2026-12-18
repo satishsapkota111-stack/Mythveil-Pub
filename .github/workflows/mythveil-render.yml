@@ -279,7 +279,7 @@ jobs:
                     'segments':[{'text':narration,'start_seconds':0.08,
                                  'end_seconds':max(0.2,speech_duration-0.08),'scene_index':0}]}
           timeline_path=root/'audio_timeline.json'
-          timeline_path.write_text(json.dumps(timeline,ensure_ascii=False,indent=2)+'\\n',encoding='utf-8')
+          timeline_path.write_text(json.dumps(timeline,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
           sys.path.insert(0,str(pathlib.Path('mythveil')/'engine'))
           from pipeline.subtitle_engine import write_word_subtitles
           subtitles=root/'narration_words.ass'
@@ -290,7 +290,7 @@ jobs:
               refs[key]={'path':str(path.relative_to('request-store')),
                          'sha256':hashlib.sha256(raw_bytes).hexdigest(),'bytes':len(raw_bytes)}
           request['assets']=refs
-          request_path.write_text(json.dumps(request,ensure_ascii=False,indent=2)+'\\n',encoding='utf-8')
+          request_path.write_text(json.dumps(request,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
           print('Private Director narration, measured timing and word-level captions prepared and checksummed.')
           PY
       - name: Render on hosted runner
