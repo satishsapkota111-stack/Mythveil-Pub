@@ -1,0 +1,1 @@
+Refresh dense motion sheets using actual per-video durations so StickStage's final walk segment is reviewed, not the earlier dialogue section.
