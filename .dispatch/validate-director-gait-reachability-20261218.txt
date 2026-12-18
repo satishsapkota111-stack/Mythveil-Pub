@@ -1,0 +1,3 @@
+Private Mythveil candidate branch: hosted-renderer-rollout-candidate
+Latest source commit: 2ef2ddc360b7ba28f6ccdcb095cf61539983ca41
+The hosted two-story Director render exposed a planted-foot reach issue. Lowered the walking pelvis by 5 stage units during gait so the native B10 fixed-length leg solver can reach planted contacts; did not weaken the rig's reachability check. Regression contract added. Run full suite and both hosted engines.
