@@ -1,0 +1,1 @@
+Validate latest B10 source/audio fingerprint and umbrella-contact regression changes, plus the hardened private review/cleanup workflow.
