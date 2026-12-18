@@ -398,7 +398,7 @@ jobs:
           timeline={'schema_version':1,'duration_seconds':8.0,
                     'segments':[{'text':narration,'start_seconds':0.08,
                                  'end_seconds':max(0.2,speech_duration-0.08),'scene_index':0}]}
-          timeline_path.write_text(json.dumps(timeline,indent=2)+'\\n',encoding='utf-8')
+          timeline_path.write_text(json.dumps(timeline,indent=2)+'\n',encoding='utf-8')
           subtitle_path=pathlib.Path('../generic-b10-words.ass').resolve()
           write_word_subtitles(timeline_path,subtitle_path,expected_text=narration,audio_duration=8.0)
           report=render(project,runtime,output,audio_path=narration_audio,subtitle_path=subtitle_path)
