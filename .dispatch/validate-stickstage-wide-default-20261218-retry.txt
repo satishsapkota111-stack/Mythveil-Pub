@@ -1,0 +1,3 @@
+Private source branch: hosted-renderer-rollout-candidate
+Private source commit: 67cd893407c8feb3211e568cf908307a6a1f3486
+Re-run full validation after correcting explicit style override regression assertion.
