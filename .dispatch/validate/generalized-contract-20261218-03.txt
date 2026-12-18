@@ -1,0 +1,1 @@
+Re-run full validation after correcting B10 fixture README assertion.
