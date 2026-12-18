@@ -1,0 +1,3 @@
+Private Mythveil branch: hosted-renderer-rollout-candidate
+Latest private source head: 3b06097159cf917c635e123e82de7e910910f01e
+Includes corrected StickStage reaction + 200ms final group shot, generalized planted-foot Director gait, 60fps collision sampling, time-of-day and mixed lighting, and story-agnostic prop placement cleanup. Run full offline suite and all hosted smoke renders.
