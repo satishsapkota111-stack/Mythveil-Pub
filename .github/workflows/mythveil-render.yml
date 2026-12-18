@@ -212,7 +212,8 @@ jobs:
           runtime=pathlib.Path('../b10-runtime/skills/directing-stickman-videos/assets/b10/performance-rain-v3/source').resolve()
           sys.path.insert(0, str(runtime))
           sys.path.insert(0, str(runtime/'common'))
-          from pipeline.director_b10_generic import render
+          from pipeline.director_b10_generic import render, GenericDirector
+          import copy
           plan={
             'schema_version':1,
             'title':'The Last Train',
@@ -240,7 +241,51 @@ jobs:
           assert report['renderer']=='generic_b10_scene_compiler'
           assert report['human_approval']=='pending'
           assert output.is_file() and output.stat().st_size>100000
-          print(json.dumps(report,indent=2))
+          # A second unrelated story exercises another location, palette, prop and action mix.
+          plan2={
+            'schema_version':1,'title':'A Quiet Cup',
+            'premise':'A brief pause in a busy cafe gives two colleagues room to reconnect.',
+            'cast':[{'id':'nova','character':'nova'},{'id':'pip','character':'pip'}],
+            'scenes':[{
+              'id':'cafe_pause','duration_seconds':6,'location':'small cafe interior',
+              'characters':['nova','pip'],
+              'environment':{'setting':'small cafe','time_of_day':'morning',
+                             'lighting':'soft morning window light','palette':'warm',
+                             'elements':['counter','menu board','window']},
+              'props':[{'id':'coffee_cup','asset':'cup','description':'A ceramic coffee cup',
+                        'placement':'on the counter'}],
+              'actions':[
+                {'character':'nova','type':'walk','start_seconds':0,'end_seconds':3,'target':'right'},
+                {'character':'pip','type':'look','start_seconds':1,'end_seconds':2,'target':'Nova'},
+                {'character':'pip','type':'gesture','start_seconds':2.5,'end_seconds':4,
+                 'detail':'offers a welcoming gesture'}],
+              'caption':'A quiet moment can bring us closer.','camera':'pan_left'}]}
+          project2=build_director_project(plan2,'../generic-b10-smoke-projects','generic_cafe_smoke')
+          output2=pathlib.Path('../generic-cafe-smoke.mp4').resolve()
+          report2=render(project2,runtime,output2)
+          assert report2['renderer']=='generic_b10_scene_compiler'
+          assert output2.is_file() and output2.stat().st_size>100000
+          # Unsafe crowd blocking and unimplemented physical contacts must fail closed.
+          collision=copy.deepcopy(plan2)
+          collision['cast'].append({'id':'ari','character':'ari'})
+          collision['scenes'][0]['characters'].append('ari')
+          collision['scenes'][0]['actions']=[{'character':'nova','type':'walk','start_seconds':0,
+                                              'end_seconds':3,'target':'center'}]
+          try:
+              GenericDirector(collision,runtime)
+              raise AssertionError('Collision-prone cast plan was accepted')
+          except ValueError as exc:
+              assert 'blocking collision' in str(exc)
+          contact=copy.deepcopy(plan2)
+          contact['scenes'][0]['actions']=[{'character':'nova','type':'handoff','start_seconds':1,
+                                            'end_seconds':3,'target':'coffee_cup'}]
+          try:
+              GenericDirector(contact,runtime)
+              raise AssertionError('Unsolved physical prop contact was accepted')
+          except ValueError as exc:
+              assert 'prop-contact actions' in str(exc)
+          print(json.dumps({'train_story':report,'cafe_story':report2,
+                            'collision_gate':'passed','prop_contact_gate':'passed'},indent=2))
           PY
       - name: Prepare private render request
         if: env.RENDER_ENGINE == 'stickstage' || env.RENDER_ENGINE == 'director'
