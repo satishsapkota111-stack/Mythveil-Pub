@@ -129,12 +129,36 @@ jobs:
           python tools/animation_2d_tests.py
           PYTHONPATH=engine python -m unittest engine.tests.test_stickmen_renderer engine.tests.test_stickmen_routing -v
           python tools/animation_2d_preview.py
-      - name: Smoke-test native Director B10 MP4 on hosted runner
+      - name: Smoke-test native Director B10 MP4 with narration and word captions
         if: github.event_name == 'push'
         run: |
+          mkdir -p request-store/render-queue/assets/director_b10_smoke director-smoke-output
+          espeak-ng -v en-us -s 160 -w director-smoke-output/speech.wav "A small promise can change the day."
+          ffmpeg -hide_banner -loglevel error -y -i director-smoke-output/speech.wav -af apad -t 4 -ar 22050 -ac 1 -c:a pcm_s16le request-store/render-queue/assets/director_b10_smoke/narration.wav
+          python - <<'PY'
+          import hashlib, json, pathlib, sys, wave
+          root=pathlib.Path('request-store/render-queue/assets/director_b10_smoke')
+          narration="A small promise can change the day."
+          audio=root/'narration.wav'
+          with wave.open(str(audio),'rb') as wav:
+              duration=wav.getnframes()/wav.getframerate()
+          timeline={"schema_version":1,"duration_seconds":duration,"segments":[{"text":narration,"start_seconds":0.1,"end_seconds":duration-0.2,"scene_index":0}]}
+          timeline_path=root/'audio_timeline.json'
+          timeline_path.write_text(json.dumps(timeline,indent=2)+"\n")
+          sys.path.insert(0,'mythveil/engine')
+          from pipeline.subtitle_engine import write_word_subtitles
+          subtitle=root/'narration_words.ass'
+          write_word_subtitles(timeline_path,subtitle,expected_text=narration,audio_duration=duration)
+          request=json.loads(pathlib.Path('mythveil/tools/director_b10_smoke_request.json').read_text())
+          request['assets']={}
+          for key,path in (('narration_audio',audio),('audio_timeline',timeline_path),('word_subtitles',subtitle)):
+              raw=path.read_bytes()
+              request['assets'][key]={"path":str(path),"sha256":hashlib.sha256(raw).hexdigest(),"bytes":len(raw)}
+          pathlib.Path('director-smoke-request.json').write_text(json.dumps(request,indent=2)+"\n")
+          PY
           python mythveil/tools/remote_render_worker.py \
             --engine director \
-            --request mythveil/tools/director_b10_smoke_request.json \
+            --request director-smoke-request.json \
             --workspace "$GITHUB_WORKSPACE" \
             --output "$GITHUB_WORKSPACE/director-smoke-output"
           ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,r_frame_rate \
@@ -142,6 +166,7 @@ jobs:
           python - <<'PY'
           import json, pathlib
           data=json.loads(pathlib.Path('director-smoke-output/ffprobe.json').read_text())
+          report=json.loads(pathlib.Path('director-smoke-output/render-report.json').read_text())
           streams=data.get('streams',[])
           video=next((x for x in streams if x.get('codec_type')=='video'),None)
           audio=next((x for x in streams if x.get('codec_type')=='audio'),None)
@@ -149,11 +174,13 @@ jobs:
           assert (video.get('width'),video.get('height'))==(1080,1920)
           assert video.get('r_frame_rate')=='60/1'
           assert audio and audio.get('codec_name')=='aac'
+          assert report.get('narration_integrated') is True
+          assert report.get('word_subtitles_burned') is True
           duration=float(data['format']['duration'])
           assert 3.9 <= duration <= 4.1, duration
           assert pathlib.Path('director-smoke-output/contact-sheet.png').is_file()
           assert pathlib.Path('director-smoke-output/stickstage-source-project.zip').is_file()
-          print('Native Director B10 hosted smoke MP4, audio, timeline, contact sheet and source bundle verified.')
+          print('Native Director B10 hosted MP4, Phonon-compatible narration path, word captions, AAC audio and source bundle verified.')
           PY
       - name: Set up Node
         if: inputs.engine == 'stickstage' || github.event_name == 'push'
@@ -338,3 +365,5 @@ jobs:
 # Validation rerun marker: stickstage-namespace-contract-fix-2026-12-18
 
 # Private audio and subtitle assets are deleted from the render queue after successful private receipt.
+
+# Director smoke also exercises private asset integrity, narration mixing and word-caption burn-in.
