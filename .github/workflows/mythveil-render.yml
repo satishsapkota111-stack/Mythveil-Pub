@@ -151,7 +151,7 @@ jobs:
           status=$?
           set -e
           test "$status" -ne 0
-          grep -F "Director requires an explicit director_plan or the named regression fixture" "$GITHUB_WORKSPACE/director-guard.log"
+          grep -F "Director requires an explicit plan or the named regression fixture" "$GITHUB_WORKSPACE/director-guard.log"
           test ! -e "$GITHUB_WORKSPACE/director-smoke-output/director_b10_smoke.mp4"
           echo "PASS: generic Director plans are rejected; only the private story-specific B10 project can render."
       - name: Set up Node
