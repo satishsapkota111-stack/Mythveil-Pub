@@ -1,0 +1,4 @@
+{
+  "purpose": "full validation of B10 contact runtime, private media handoff, StickStage upstream prop catalog, hand-only release schema and per-scene held-prop continuity",
+  "source_ref": "hosted-renderer-rollout-candidate"
+}
