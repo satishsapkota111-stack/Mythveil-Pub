@@ -17,7 +17,7 @@ name: Mythveil hosted renderer
 # Offline animation suite is migrated to Director and StickStage rather than Ostaura/Agnes.
 # Keep mode-independent idea prompts shared; mode-specific contracts begin at script planning.
 # Local idea prompts carry mode-specific visual profiles while remote discovery stays shared.
-run-name: Mythveil ${{ env.RENDER_JOB_ID || github.event.head_commit.message || 'validation' }} / ${{ env.RENDER_ENGINE || 'push-bridge' }}
+run-name: Mythveil ${{ inputs.job_id || github.event.head_commit.message || 'validation' }} / ${{ inputs.engine || 'push-bridge' }}
 
 on:
   push:
@@ -52,7 +52,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: mythveil-render-${{ env.RENDER_JOB_ID || github.event.head_commit.message || github.run_id }}
+  group: mythveil-render-${{ inputs.job_id || github.event.head_commit.message || github.run_id }}
   cancel-in-progress: false
 
 jobs:
