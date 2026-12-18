@@ -1,0 +1,4 @@
+{
+  "purpose": "full hosted regression of latest Mythveil Director and StickStage integration with aligned fail-closed guard",
+  "source_ref": "hosted-renderer-rollout-candidate"
+}
