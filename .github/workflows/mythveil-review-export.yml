@@ -30,7 +30,7 @@ jobs:
       - name: Download exact private release MP4s
         run: |
           mkdir -p private-review
-          # shellcheck disable=SC2153 -- REVIEW_JOB_IDS is provided by the job-level environment.
+          # shellcheck disable=SC2153
           for REVIEW_JOB_ID in $REVIEW_JOB_IDS; do
             mkdir -p "private-review/$REVIEW_JOB_ID"
             gh release download "mythveil-render-$REVIEW_JOB_ID" \
