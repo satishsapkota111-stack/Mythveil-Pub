@@ -345,9 +345,12 @@ jobs:
           fi
           mkdir -p private-verify
           gh release download "$TAG" --repo satishsapkota111-stack/Mythveil --dir private-verify
+          if [ "$RENDER_ENGINE" = "stickstage" ]; then SOURCE_BUNDLE_NAME="stickstage-source-project.zip"; else SOURCE_BUNDLE_NAME="director-b10-source-project.zip"; fi
+          export SOURCE_BUNDLE_NAME
           python - <<'PY'
-          import hashlib, pathlib
-          names=('${{ env.RENDER_JOB_ID }}.mp4','${{ env.RENDER_JOB_ID }}_telegram.mp4','stickstage-source-project.zip','contact-sheet.png','render-report.json','ffprobe.json','telegram-ffprobe.json')
+          import hashlib, os, pathlib
+          bundle_name=os.environ['SOURCE_BUNDLE_NAME']
+          names=('${{ env.RENDER_JOB_ID }}.mp4','${{ env.RENDER_JOB_ID }}_telegram.mp4',bundle_name,'contact-sheet.png','render-report.json','ffprobe.json','telegram-ffprobe.json')
           for name in names:
               a=pathlib.Path('output')/name
               b=pathlib.Path('private-verify')/name
@@ -362,17 +365,20 @@ jobs:
           GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
           JOB_ID: ${{ env.RENDER_JOB_ID }}
         run: |
+          if [ "$RENDER_ENGINE" = "stickstage" ]; then SOURCE_BUNDLE_NAME="stickstage-source-project.zip"; else SOURCE_BUNDLE_NAME="director-b10-source-project.zip"; fi
+          export SOURCE_BUNDLE_NAME
           python - <<'PY'
           import datetime, hashlib, json, os, pathlib, subprocess
           job=os.environ['JOB_ID']
-          names=(job+'.mp4',job+'_telegram.mp4','stickstage-source-project.zip','contact-sheet.png','render-report.json','ffprobe.json','telegram-ffprobe.json')
+          bundle_name=os.environ['SOURCE_BUNDLE_NAME']
+          names=(job+'.mp4',job+'_telegram.mp4',bundle_name,'contact-sheet.png','render-report.json','ffprobe.json','telegram-ffprobe.json')
           manifest={}
           for name in names:
               item=pathlib.Path('private-verify')/name
               manifest[name]={"bytes":item.stat().st_size,"sha256":hashlib.sha256(item.read_bytes()).hexdigest()}
           video=pathlib.Path('private-verify')/(job+'.mp4')
           telegram=pathlib.Path('private-verify')/(job+'_telegram.mp4')
-          bundle=pathlib.Path('private-verify')/'stickstage-source-project.zip'
+          bundle=pathlib.Path('private-verify')/bundle_name
           sheet=pathlib.Path('private-verify')/'contact-sheet.png'
           source_commit=subprocess.check_output(['git','-C','mythveil','rev-parse','HEAD'],text=True).strip()
           receipt={"job_id":job,"source_commit":source_commit,"private_repository":"satishsapkota111-stack/Mythveil","release_tag":"mythveil-render-"+job,"asset":job+'.mp4',"bytes":video.stat().st_size,"output_sha256":hashlib.sha256(video.read_bytes()).hexdigest(),"telegram_asset":telegram.name,"telegram_bytes":telegram.stat().st_size,"telegram_sha256":hashlib.sha256(telegram.read_bytes()).hexdigest(),"source_bundle":bundle.name,"source_bundle_sha256":hashlib.sha256(bundle.read_bytes()).hexdigest(),"contact_sheet":sheet.name,"contact_sheet_sha256":hashlib.sha256(sheet.read_bytes()).hexdigest(),"artifact_manifest":manifest,"verified_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),"status":"private_receipt_verified","human_review_required":True}
