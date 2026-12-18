@@ -160,7 +160,7 @@ jobs:
         with:
           node-version: '22'
       - name: Enable pnpm
-        if: env.RENDER_ENGINE == 'stickstage' || github.event_name == 'push'
+        if: env.RENDER_ENGINE == 'stickstage' || (github.event_name == 'push' && env.RENDER_ENGINE == 'validate')
         run: corepack enable
       - name: Smoke-test hosted StickStage with approved Mythveil cast
         if: github.event_name == 'push' && env.RENDER_ENGINE == 'validate'
