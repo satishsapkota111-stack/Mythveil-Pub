@@ -369,3 +369,5 @@ jobs:
 # Director smoke also exercises private asset integrity, narration mixing and word-caption burn-in.
 
 # Validation rerun marker: director-private-audio-and-word-captions-2026-12-18
+
+# Validation rerun marker: StickStage-native-schema-v2-2026-12-18
