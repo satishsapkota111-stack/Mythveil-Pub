@@ -319,6 +319,8 @@ jobs:
           first=data['scenes'][0]['beats'][0]['actions'][0]
           second=data['scenes'][1]['beats'][0]['actions'][0]
           assert first['do']=='hold' and first['prop']=='cup'
+          assert data['overlay']['captions']['y'] >= 0.82
+          assert data['overlay']['captions']['look']=='bold'
           holder=next(member for member in data['scenes'][1]['cast'] if member['id']==first['who'])
           assert holder['holding']=={'prop':'cup','hand':'R'}
           assert second['do']=='putAway' and second['hand']=='R' and 'prop' not in second
