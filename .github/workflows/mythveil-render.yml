@@ -255,7 +255,7 @@ jobs:
               'props':[{'id':'coffee_cup','asset':'cup','description':'A ceramic coffee cup',
                         'placement':'on the counter'}],
               'actions':[
-                {'character':'nova','type':'walk','start_seconds':0,'end_seconds':3,'target':'right'},
+                {'character':'nova','type':'walk','start_seconds':0,'end_seconds':3,'target':'center'},
                 {'character':'pip','type':'look','start_seconds':1,'end_seconds':2,'target':'Nova'},
                 {'character':'pip','type':'gesture','start_seconds':2.5,'end_seconds':4,
                  'detail':'offers a welcoming gesture'}],
