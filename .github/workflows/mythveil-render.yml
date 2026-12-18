@@ -151,7 +151,7 @@ jobs:
           status=$?
           set -e
           test "$status" -ne 0
-          grep -F "Director B10 request must name the approved private project_id" "$GITHUB_WORKSPACE/director-guard.log"
+          grep -F "Director requires an explicit director_plan or the named regression fixture" "$GITHUB_WORKSPACE/director-guard.log"
           test ! -e "$GITHUB_WORKSPACE/director-smoke-output/director_b10_smoke.mp4"
           echo "PASS: generic Director plans are rejected; only the private story-specific B10 project can render."
       - name: Set up Node
@@ -201,6 +201,47 @@ jobs:
             --runtime-source "$GITHUB_WORKSPACE/b10-runtime/skills/directing-stickman-videos/assets/b10/performance-rain-v3/source" \
             --project-root "$GITHUB_WORKSPACE/mythveil/engine/b10/shared_umbrella" \
             --validate-only
+      - name: Smoke-test generalized Director plan on native B10 runtime
+        if: github.event_name == 'push' && env.RENDER_ENGINE == 'validate'
+        working-directory: mythveil
+        run: |
+          python - <<'PY'
+          import json, pathlib, sys
+          sys.path.insert(0, 'engine')
+          from pipeline.director_project import build_director_project
+          runtime=pathlib.Path('../b10-runtime/skills/directing-stickman-videos/assets/b10/performance-rain-v3/source').resolve()
+          sys.path.insert(0, str(runtime))
+          sys.path.insert(0, str(runtime/'common'))
+          from pipeline.director_b10_generic import render
+          plan={
+            'schema_version':1,
+            'title':'The Last Train',
+            'premise':'Two friends decide not to let a missed train end an honest conversation.',
+            'cast':[{'id':'nova','character':'nova'},{'id':'pip','character':'pip'}],
+            'scenes':[{
+              'id':'platform','duration_seconds':8,'location':'quiet train platform at blue hour',
+              'characters':['nova','pip'],
+              'environment':{'setting':'quiet train platform','time_of_day':'blue hour',
+                             'weather':'light rain','lighting':'cool lamps with warm shop spill',
+                             'palette':'muted blue and amber',
+                             'elements':['departure board','platform bench','distant train']},
+              'props':[{'id':'travel_mug','asset':'mug','description':'A dented steel travel mug',
+                        'placement':'on the bench beside Pip'}],
+              'actions':[
+                {'character':'nova','type':'walk','start_seconds':0,'end_seconds':4,'target':'center'},
+                {'character':'pip','type':'look','start_seconds':1,'end_seconds':2,'target':'Nova'},
+                {'character':'pip','type':'gesture','start_seconds':3,'end_seconds':5,
+                 'detail':'an open palm inviting an honest answer'}],
+              'caption':'Some conversations cannot wait.',
+              'camera':'push_in'}]}
+          project=build_director_project(plan,'../generic-b10-smoke-projects','generic_b10_smoke')
+          output=pathlib.Path('../generic-b10-smoke.mp4').resolve()
+          report=render(project,runtime,output)
+          assert report['renderer']=='generic_b10_scene_compiler'
+          assert report['human_approval']=='pending'
+          assert output.is_file() and output.stat().st_size>100000
+          print(json.dumps(report,indent=2))
+          PY
       - name: Prepare private render request
         if: env.RENDER_ENGINE == 'stickstage' || env.RENDER_ENGINE == 'director'
         env:
