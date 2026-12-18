@@ -132,12 +132,12 @@ jobs:
       - name: Smoke-test native Director B10 MP4 on hosted runner
         if: github.event_name == 'push'
         run: |
-          python mythveil/tools/remote_render_worker.py \\
-            --engine director \\
-            --request mythveil/tools/director_b10_smoke_request.json \\
-            --workspace "$GITHUB_WORKSPACE" \\
+          python mythveil/tools/remote_render_worker.py \
+            --engine director \
+            --request mythveil/tools/director_b10_smoke_request.json \
+            --workspace "$GITHUB_WORKSPACE" \
             --output "$GITHUB_WORKSPACE/director-smoke-output"
-          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,r_frame_rate \\
+          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,r_frame_rate \
             -show_entries format=duration -of json director-smoke-output/director_b10_smoke.mp4 > director-smoke-output/ffprobe.json
           python - <<'PY'
           import json, pathlib
@@ -263,7 +263,7 @@ jobs:
           sheet=pathlib.Path('private-verify')/'contact-sheet.png'
           source_commit=subprocess.check_output(['git','-C','mythveil','rev-parse','HEAD'],text=True).strip()
           receipt={"job_id":job,"source_commit":source_commit,"private_repository":"satishsapkota111-stack/Mythveil","release_tag":"mythveil-render-"+job,"asset":job+'.mp4',"bytes":video.stat().st_size,"output_sha256":hashlib.sha256(video.read_bytes()).hexdigest(),"telegram_asset":telegram.name,"telegram_bytes":telegram.stat().st_size,"telegram_sha256":hashlib.sha256(telegram.read_bytes()).hexdigest(),"source_bundle":bundle.name,"source_bundle_sha256":hashlib.sha256(bundle.read_bytes()).hexdigest(),"contact_sheet":sheet.name,"contact_sheet_sha256":hashlib.sha256(sheet.read_bytes()).hexdigest(),"artifact_manifest":manifest,"verified_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),"status":"private_receipt_verified","human_review_required":True}
-          pathlib.Path('private-verify/private-receipt.json').write_text(json.dumps(receipt,indent=2)+'\\n')
+          pathlib.Path('private-verify/private-receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
           subprocess.run(['gh','release','upload','mythveil-render-'+job,'private-verify/private-receipt.json','--repo','satishsapkota111-stack/Mythveil','--clobber'],check=True)
           print(json.dumps(receipt))
           PY
