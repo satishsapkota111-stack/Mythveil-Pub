@@ -153,7 +153,7 @@ jobs:
           request['assets']={}
           for key,path in (('narration_audio',audio),('audio_timeline',timeline_path),('word_subtitles',subtitle)):
               raw=path.read_bytes()
-              request['assets'][key]={"path":str(path),"sha256":hashlib.sha256(raw).hexdigest(),"bytes":len(raw)}
+              request['assets'][key]={"path":str(path.relative_to("request-store")),"sha256":hashlib.sha256(raw).hexdigest(),"bytes":len(raw)}
           pathlib.Path('director-smoke-request.json').write_text(json.dumps(request,indent=2)+"\n")
           PY
           python mythveil/tools/remote_render_worker.py \
