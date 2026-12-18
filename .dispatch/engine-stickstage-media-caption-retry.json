@@ -1,0 +1,4 @@
+{
+  "purpose": "private StickStage re-render to verify lower word captions, explicit held-prop continuity across scenes, and private source provenance",
+  "private_request": "render-queue/requests/stickstage_media_smoke_20261218.json"
+}
