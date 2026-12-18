@@ -208,7 +208,7 @@ jobs:
           python - <<'PY'
           import json, pathlib, sys
           sys.path.insert(0, 'engine')
-          from pipeline.director_project import build_director_project
+          from pipeline.director_project import build_director_project, validate_director_plan
           runtime=pathlib.Path('../b10-runtime/skills/directing-stickman-videos/assets/b10/performance-rain-v3/source').resolve()
           sys.path.insert(0, str(runtime))
           sys.path.insert(0, str(runtime/'common'))
@@ -272,7 +272,7 @@ jobs:
           collision['scenes'][0]['actions']=[{'character':'nova','type':'walk','start_seconds':0,
                                               'end_seconds':3,'target':'center'}]
           try:
-              GenericDirector(collision,runtime)
+              GenericDirector(validate_director_plan(collision),runtime)
               raise AssertionError('Collision-prone cast plan was accepted')
           except ValueError as exc:
               assert 'blocking collision' in str(exc)
@@ -280,7 +280,7 @@ jobs:
           contact['scenes'][0]['actions']=[{'character':'nova','type':'handoff','start_seconds':1,
                                             'end_seconds':3,'target':'coffee_cup'}]
           try:
-              GenericDirector(contact,runtime)
+              GenericDirector(validate_director_plan(contact),runtime)
               raise AssertionError('Unsolved physical prop contact was accepted')
           except ValueError as exc:
               assert 'prop-contact actions' in str(exc)
