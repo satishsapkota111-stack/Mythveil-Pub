@@ -1,0 +1,4 @@
+{
+  "purpose": "latest full regression after Director plan contract, private audio asset verification, narration mux, word-level captions, prop IK, StickStage prop catalog and lifecycle validation",
+  "source_ref": "hosted-renderer-rollout-candidate"
+}
