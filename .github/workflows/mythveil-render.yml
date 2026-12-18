@@ -310,19 +310,21 @@ jobs:
           ffmpeg -hide_banner -loglevel error -y -i "output/${JOB_ID}.mp4" \
             -vf "select='eq(n,0)+eq(n,240)+eq(n,480)+eq(n,720)+eq(n,960)+eq(n,1074)',scale=96:-1,tile=3x2" \
             -frames:v 1 output/review-keyframes.jpg
-          test -s output/review-keyframes.jpg
-          PATH_IN_REPO="render-queue/reviews/${JOB_ID}/review-keyframes.jpg"
-          CONTENT=$(base64 -w0 output/review-keyframes.jpg)
-          EXISTING_SHA=$(gh api "repos/satishsapkota111-stack/Mythveil/contents/${PATH_IN_REPO}?ref=${REQUEST_REF}" --jq .sha 2>/dev/null || true)
-          if [ -n "${EXISTING_SHA}" ]; then
-            gh api --method PUT "repos/satishsapkota111-stack/Mythveil/contents/${PATH_IN_REPO}" \
-              -f message="Refresh private review keyframes for ${JOB_ID}" \
-              -f content="${CONTENT}" -f sha="${EXISTING_SHA}" -f branch="${REQUEST_REF}"
-          else
-            gh api --method PUT "repos/satishsapkota111-stack/Mythveil/contents/${PATH_IN_REPO}" \
-              -f message="Save private review keyframes for ${JOB_ID}" \
-              -f content="${CONTENT}" -f branch="${REQUEST_REF}"
-          fi
+          for FILE in review-keyframes.jpg contact-sheet.png render-report.json; do
+            test -s "output/${FILE}"
+            PATH_IN_REPO="render-queue/reviews/${JOB_ID}/${FILE}"
+            CONTENT=$(base64 -w0 "output/${FILE}")
+            EXISTING_SHA=$(gh api "repos/satishsapkota111-stack/Mythveil/contents/${PATH_IN_REPO}?ref=${REQUEST_REF}" --jq .sha 2>/dev/null || true)
+            if [ -n "${EXISTING_SHA}" ]; then
+              gh api --method PUT "repos/satishsapkota111-stack/Mythveil/contents/${PATH_IN_REPO}" \
+                -f message="Refresh private review file ${FILE} for ${JOB_ID}" \
+                -f content="${CONTENT}" -f sha="${EXISTING_SHA}" -f branch="${REQUEST_REF}"
+            else
+              gh api --method PUT "repos/satishsapkota111-stack/Mythveil/contents/${PATH_IN_REPO}" \
+                -f message="Save private review file ${FILE} for ${JOB_ID}" \
+                -f content="${CONTENT}" -f branch="${REQUEST_REF}"
+            fi
+          done
       - name: Transfer verified output into private Mythveil release
         if: env.RENDER_ENGINE == 'stickstage' || env.RENDER_ENGINE == 'director'
         env:
