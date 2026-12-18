@@ -1,0 +1,1 @@
+Validate bottom word-by-word B10 captions, revised 140-unit walk blocking, generalized private job IDs and latest review workflow before final B10 candidate render.
