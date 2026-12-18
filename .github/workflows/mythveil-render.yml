@@ -137,7 +137,7 @@ jobs:
           python tools/animation_2d_tests.py
           PYTHONPATH=engine python -m unittest engine.tests.test_stickmen_renderer engine.tests.test_stickmen_routing -v
           python tools/animation_2d_preview.py
-      - name: Verify Director B10 rejects generic plans without an approved private project ID
+      - name: Verify Director requires explicit plans and checksum-bound private media
         if: github.event_name == 'push' && env.RENDER_ENGINE == 'validate'
         working-directory: mythveil
         run: |
@@ -147,13 +147,32 @@ jobs:
             --request tools/director_b10_smoke_request.json \
             --workspace "$GITHUB_WORKSPACE" \
             --output "$GITHUB_WORKSPACE/director-smoke-output" \
-            > "$GITHUB_WORKSPACE/director-guard.log" 2>&1
-          status=$?
+            > "$GITHUB_WORKSPACE/director-assets-guard.log" 2>&1
+          assets_status=$?
           set -e
-          test "$status" -ne 0
-          grep -F "Director requires an explicit plan or the named regression fixture" "$GITHUB_WORKSPACE/director-guard.log"
-          test ! -e "$GITHUB_WORKSPACE/director-smoke-output/director_b10_smoke.mp4"
-          echo "PASS: generic Director plans are rejected; only the private story-specific B10 project can render."
+          test "$assets_status" -ne 0
+          grep -F "requires private narration_audio, audio_timeline and word_subtitles assets" "$GITHUB_WORKSPACE/director-assets-guard.log"
+          python - <<'PY'
+          import json, pathlib
+          request=json.loads(pathlib.Path('tools/director_b10_smoke_request.json').read_text())
+          request.pop('plan',None)
+          request.pop('director_plan',None)
+          pathlib.Path('director-no-plan-request.json').write_text(json.dumps(request,indent=2))
+          PY
+          set +e
+          python tools/remote_render_worker.py \
+            --engine director \
+            --request director-no-plan-request.json \
+            --workspace "$GITHUB_WORKSPACE" \
+            --output "$GITHUB_WORKSPACE/director-no-plan-output" \
+            > "$GITHUB_WORKSPACE/director-plan-guard.log" 2>&1
+          plan_status=$?
+          set -e
+          test "$plan_status" -ne 0
+          grep -F "Director requires an explicit plan or the named regression fixture" "$GITHUB_WORKSPACE/director-plan-guard.log"
+          test ! -e "$GITHUB_WORKSPACE/director-smoke-output"
+          test ! -e "$GITHUB_WORKSPACE/director-no-plan-output"
+          echo "PASS: Director refuses requests without a plan or checksum-bound private narration/timeline/captions."
       - name: Set up Node
         if: env.RENDER_ENGINE == 'stickstage' || (github.event_name == 'push' && env.RENDER_ENGINE == 'validate')
         uses: actions/setup-node@v4
