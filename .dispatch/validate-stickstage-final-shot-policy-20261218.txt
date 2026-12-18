@@ -1,0 +1,3 @@
+Private source branch: hosted-renderer-rollout-candidate
+Private source head: a066cc42b94f0e8392beb94ba59c19188f8411fa
+StickStage now retains upstream classic reaction inserts and explicitly authors a final two-shot (or group-wide shot for 3+ cast) unless the author provides a shot. Hosted movement smoke verifies native QA and the final group shot. Public workflow path and assertions corrected. Run full validation.
