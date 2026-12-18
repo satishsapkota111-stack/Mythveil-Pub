@@ -94,10 +94,13 @@ jobs:
           python-version: '3.12'
       - name: Install offline validation dependency
         run: python -m pip install --disable-pip-version-check Pillow numpy
-      - name: Ensure FFmpeg is available for media smoke tests
+      - name: Ensure media tools are available for smoke tests
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y ffmpeg espeak-ng libass9 fonts-dejavu-core
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v espeak-ng >/dev/null 2>&1; then
+            sudo apt-get install -y --no-install-recommends ffmpeg espeak-ng libass9 fonts-dejavu-core
+          fi
+          command -v ffmpeg
+          command -v espeak-ng
           ffmpeg -version | head -n 1
           espeak-ng --version | head -n 1
       - name: Validate private Mythveil adapter source
