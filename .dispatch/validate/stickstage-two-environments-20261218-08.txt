@@ -1,0 +1,1 @@
+Validate StickStage across the office and cafe upstream sets, plus two generic B10 stories and blocking/contact gates.
