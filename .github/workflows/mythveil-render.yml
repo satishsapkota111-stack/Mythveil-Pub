@@ -155,6 +155,14 @@ jobs:
           assert pathlib.Path('director-smoke-output/stickstage-source-project.zip').is_file()
           print('Native Director B10 hosted smoke MP4, audio, timeline, contact sheet and source bundle verified.')
           PY
+      - name: Set up Node
+        if: inputs.engine == 'stickstage' || github.event_name == 'push'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Enable pnpm
+        if: inputs.engine == 'stickstage' || github.event_name == 'push'
+        run: corepack enable
       - name: Smoke-test hosted StickStage with approved Mythveil cast
         if: github.event_name == 'push'
         run: |
@@ -179,14 +187,6 @@ jobs:
           assert pathlib.Path('stickstage-smoke-output/stickstage_smoke_telegram.mp4').stat().st_size <= 48000000
           print('Hosted StickStage MP4, AAC audio, contact sheet and source bundle verified.')
           PY
-      - name: Set up Node
-        if: inputs.engine == 'stickstage' || github.event_name == 'push'
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Enable pnpm
-        if: inputs.engine == 'stickstage' || github.event_name == 'push'
-        run: corepack enable
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
