@@ -1,0 +1,7 @@
+{
+  "engine": "director",
+  "job_id": "director_media_smoke_20261218",
+  "source_ref": "hosted-renderer-rollout-candidate",
+  "request_ref": "render-queue",
+  "purpose": "private-only Director integration render"
+}
