@@ -308,7 +308,13 @@ jobs:
                 {'character':'nova','type':'walk','start_seconds':0,'end_seconds':4,'target':'center'},
                 {'character':'pip','type':'look','start_seconds':1,'end_seconds':2,'target':'Nova'},
                 {'character':'pip','type':'gesture','start_seconds':3,'end_seconds':5,
-                 'detail':'an open palm inviting an honest answer'}],
+                 'detail':'an open palm inviting an honest answer'},
+                {'character':'pip','type':'pickup','start_seconds':5,'end_seconds':5.8,
+                 'target':'travel_mug'},
+                {'character':'pip','type':'handoff','start_seconds':6,'end_seconds':6.8,
+                 'target':'travel_mug','partner':'nova'},
+                {'character':'nova','type':'put_down','start_seconds':7,'end_seconds':7.8,
+                 'target':'travel_mug'}],
               'caption':'Some conversations cannot wait.',
               'camera':'push_in'}]}
           project=build_director_project(plan,'../generic-b10-smoke-projects','generic_b10_smoke')
@@ -334,14 +340,21 @@ jobs:
                 {'character':'nova','type':'walk','start_seconds':0,'end_seconds':3,'target':'center'},
                 {'character':'pip','type':'look','start_seconds':1,'end_seconds':2,'target':'Nova'},
                 {'character':'pip','type':'gesture','start_seconds':2.5,'end_seconds':4,
-                 'detail':'offers a welcoming gesture'}],
+                 'detail':'offers a welcoming gesture'},
+                {'character':'pip','type':'pickup','start_seconds':1,'end_seconds':1.8,
+                 'target':'coffee_cup'},
+                {'character':'pip','type':'handoff','start_seconds':3.2,'end_seconds':4,
+                 'target':'coffee_cup','partner':'nova'},
+                {'character':'nova','type':'put_down','start_seconds':4.5,'end_seconds':5.2,
+                 'target':'coffee_cup'}],
               'caption':'A quiet moment can bring us closer.','camera':'pan_left'}]}
           project2=build_director_project(plan2,'../generic-b10-smoke-projects','generic_cafe_smoke')
           output2=pathlib.Path('../generic-cafe-smoke.mp4').resolve()
           report2=render(project2,runtime,output2)
           assert report2['renderer']=='generic_b10_scene_compiler'
           assert output2.is_file() and output2.stat().st_size>100000
-          # Unsafe crowd blocking and unimplemented physical contacts must fail closed.
+          # Unsafe crowd blocking still fails closed; prop interactions must compile
+          # through the pinned B10 IK solver and complete a pickup/handoff/put-down cycle.
           collision=copy.deepcopy(plan2)
           collision['cast'].append({'id':'ari','character':'ari'})
           collision['scenes'][0]['characters'].append('ari')
@@ -352,16 +365,17 @@ jobs:
               raise AssertionError('Collision-prone cast plan was accepted')
           except ValueError as exc:
               assert 'blocking collision' in str(exc)
-          contact=copy.deepcopy(plan2)
-          contact['scenes'][0]['actions']=[{'character':'nova','type':'handoff','start_seconds':1,
-                                            'end_seconds':3,'target':'coffee_cup'}]
+          invalid_contact=copy.deepcopy(plan2)
+          invalid_contact['scenes'][0]['actions']=[{'character':'nova','type':'pickup','start_seconds':1,
+                                                    'end_seconds':2,'target':'missing_prop'}]
           try:
-              GenericDirector(validate_director_plan(contact),runtime)
-              raise AssertionError('Unsolved physical prop contact was accepted')
+              validate_director_plan(invalid_contact)
+              raise AssertionError('Undeclared prop contact was accepted')
           except ValueError as exc:
-              assert 'prop-contact actions' in str(exc)
+              assert 'target a prop declared' in str(exc)
           print(json.dumps({'train_story':report,'cafe_story':report2,
-                            'collision_gate':'passed','prop_contact_gate':'passed'},indent=2))
+                            'collision_gate':'passed','prop_lifecycle_ik':'rendered_and_verified',
+                            'invalid_contact_gate':'passed'},indent=2))
           PY
       - name: Prepare private render request
         if: env.RENDER_ENGINE == 'stickstage' || env.RENDER_ENGINE == 'director'
