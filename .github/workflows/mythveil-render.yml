@@ -282,9 +282,10 @@ jobs:
         working-directory: mythveil
         run: |
           python - <<'PY'
-          import json, pathlib, sys
+          import json, pathlib, sys, subprocess, wave
           sys.path.insert(0, 'engine')
           from pipeline.director_project import build_director_project, validate_director_plan
+          from pipeline.subtitle_engine import write_word_subtitles
           runtime=pathlib.Path('../b10-runtime/skills/directing-stickman-videos/assets/b10/performance-rain-v3/source').resolve()
           sys.path.insert(0, str(runtime))
           sys.path.insert(0, str(runtime/'common'))
@@ -319,9 +320,27 @@ jobs:
               'camera':'push_in'}]}
           project=build_director_project(plan,'../generic-b10-smoke-projects','generic_b10_smoke')
           output=pathlib.Path('../generic-b10-smoke.mp4').resolve()
-          report=render(project,runtime,output)
+          narration='The last train leaves, but the conversation has only just begun.'
+          raw_audio=pathlib.Path('../generic-b10-narration-raw.wav').resolve()
+          narration_audio=pathlib.Path('../generic-b10-narration.wav').resolve()
+          subprocess.run(['espeak-ng','-v','en-us','-s','160','-w',str(raw_audio),narration],check=True)
+          with wave.open(str(raw_audio),'rb') as wav:
+              speech_duration=wav.getnframes()/float(wav.getframerate())
+          subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-i',str(raw_audio),
+                          '-af','apad','-t','8','-ar','22050','-ac','1','-c:a','pcm_s16le',
+                          str(narration_audio)],check=True)
+          timeline_path=pathlib.Path('../generic-b10-timeline.json').resolve()
+          timeline={'schema_version':1,'duration_seconds':8.0,
+                    'segments':[{'text':narration,'start_seconds':0.08,
+                                 'end_seconds':max(0.2,speech_duration-0.08),'scene_index':0}]}
+          timeline_path.write_text(json.dumps(timeline,indent=2)+'\\n',encoding='utf-8')
+          subtitle_path=pathlib.Path('../generic-b10-words.ass').resolve()
+          write_word_subtitles(timeline_path,subtitle_path,expected_text=narration,audio_duration=8.0)
+          report=render(project,runtime,output,audio_path=narration_audio,subtitle_path=subtitle_path)
           assert report['renderer']=='generic_b10_scene_compiler'
           assert report['human_approval']=='pending'
+          assert report['narration']=='private_approved_audio'
+          assert report['subtitles']=='validated_word_level_ass_burned'
           assert output.is_file() and output.stat().st_size>100000
           # A second unrelated story exercises another location, palette, prop and action mix.
           plan2={
