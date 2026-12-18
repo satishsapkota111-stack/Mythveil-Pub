@@ -1,0 +1,3 @@
+Private Mythveil branch: hosted-renderer-rollout-candidate
+Latest private head: 54f6addbcebf7b2092b4deaa79baf6393031ebc3
+Native QA found a final shot at 200ms with the same framing as the current shot is optimized away by upstream. The adapter now sets cut:true to force the authored closing group composition to become a real camera event; regression test added. Run full suite and hosted movement QA.
