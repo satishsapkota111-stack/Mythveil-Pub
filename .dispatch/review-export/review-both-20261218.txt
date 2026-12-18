@@ -1,0 +1,1 @@
+Create dense private motion sheets for the handoff and final walk in both approved-candidate private releases. Keep source MP4s ephemeral on the runner and store only sheets in private Mythveil.
