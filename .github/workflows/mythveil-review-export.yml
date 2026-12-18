@@ -1,0 +1,71 @@
+name: Mythveil Private Motion Review Export
+
+on:
+  push:
+    paths:
+      - ".dispatch/review-export/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  export-review:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+      REVIEW_JOB_ID: ${{ contains(github.event.head_commit.message, 'job=shared_umbrella_director_b10_02') && 'shared_umbrella_director_b10_02' || contains(github.event.head_commit.message, 'job=shared_umbrella_stickstage_02') && 'shared_umbrella_stickstage_02' || 'invalid' }}
+      REVIEW_BRANCH: render-queue
+    steps:
+      - name: Validate private access and review target
+        run: |
+          test -n "$GH_TOKEN"
+          test "$REVIEW_JOB_ID" != "invalid"
+          gh api repos/satishsapkota111-stack/Mythveil --jq .full_name
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Download the exact private release MP4
+        run: |
+          mkdir -p private-review
+          gh release download "mythveil-render-$REVIEW_JOB_ID" \
+            --repo satishsapkota111-stack/Mythveil \
+            --pattern "$REVIEW_JOB_ID.mp4" \
+            --dir private-review
+          test -s "private-review/$REVIEW_JOB_ID.mp4"
+
+      - name: Create dense private handoff and walk motion sheets
+        run: |
+          ffmpeg -hide_banner -loglevel error -y \
+            -ss 7.8 -i "private-review/$REVIEW_JOB_ID.mp4" -t 5.0 \
+            -vf "fps=4,scale=96:-1,tile=5x4" -frames:v 1 \
+            private-review/handoff-motion-sheet.jpg
+          ffmpeg -hide_banner -loglevel error -y \
+            -ss 12.8 -i "private-review/$REVIEW_JOB_ID.mp4" -t 5.0 \
+            -vf "fps=4,scale=96:-1,tile=5x4" -frames:v 1 \
+            private-review/walk-motion-sheet.jpg
+          test -s private-review/handoff-motion-sheet.jpg
+          test -s private-review/walk-motion-sheet.jpg
+
+      - name: Save motion sheets only to private Mythveil
+        run: |
+          for FILE in handoff-motion-sheet.jpg walk-motion-sheet.jpg; do
+            PATH_IN_REPO="render-queue/reviews/$REVIEW_JOB_ID/$FILE"
+            base64 -w0 "private-review/$FILE" > "$RUNNER_TEMP/review-content.b64"
+            EXISTING_SHA=$(gh api "repos/satishsapkota111-stack/Mythveil/contents/$PATH_IN_REPO?ref=$REVIEW_BRANCH" --jq .sha 2>/dev/null || true)
+            if [ -n "$EXISTING_SHA" ]; then
+              jq -n --arg message "Refresh private $FILE for $REVIEW_JOB_ID" \
+                --rawfile content "$RUNNER_TEMP/review-content.b64" --arg sha "$EXISTING_SHA" \
+                --arg branch "$REVIEW_BRANCH" \
+                '{message:$message,content:$content,sha:$sha,branch:$branch}' > "$RUNNER_TEMP/review-payload.json"
+            else
+              jq -n --arg message "Save private $FILE for $REVIEW_JOB_ID" \
+                --rawfile content "$RUNNER_TEMP/review-content.b64" --arg branch "$REVIEW_BRANCH" \
+                '{message:$message,content:$content,branch:$branch}' > "$RUNNER_TEMP/review-payload.json"
+            fi
+            gh api --method PUT "repos/satishsapkota111-stack/Mythveil/contents/$PATH_IN_REPO" \
+              --input "$RUNNER_TEMP/review-payload.json"
+          done
