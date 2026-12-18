@@ -1,0 +1,3 @@
+Private Mythveil source: hosted-renderer-rollout-candidate
+Latest source commit: d415c17e9521085708742a294474fcf41cd8c3a9
+Changes include: StickStage wide-coverage default with explicit overrides, hosted movement QA smoke, Director collision sampling at every 60fps frame, and generalized planted alternating foot contacts for Director walking. Run full offline and hosted renderer validation. No production routing or Gallery delivery.
