@@ -1,0 +1,4 @@
+{
+  "purpose": "validate latest private Director contact/asset/mux runtime and hosted StickStage prop catalog lifecycle",
+  "source_ref": "hosted-renderer-rollout-candidate"
+}
