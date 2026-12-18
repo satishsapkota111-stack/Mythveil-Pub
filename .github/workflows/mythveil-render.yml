@@ -91,7 +91,7 @@ jobs:
       - name: Ensure FFmpeg is available for media smoke tests
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y ffmpeg espeak-ng
+          sudo apt-get install -y ffmpeg espeak-ng libass9 fonts-dejavu-core
           ffmpeg -version | head -n 1
           espeak-ng --version | head -n 1
       - name: Validate private Mythveil adapter source
