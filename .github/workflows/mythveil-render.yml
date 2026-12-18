@@ -243,6 +243,54 @@ jobs:
           request_path=pathlib.Path('request.json')
           request_path.write_bytes(json.dumps(data,ensure_ascii=False).encode('utf-8'))
           PY
+      - name: Prepare Director narration, timing and word captions
+        if: env.RENDER_ENGINE == 'director'
+        env:
+          JOB_ID: ${{ env.RENDER_JOB_ID }}
+        run: |
+          python - <<'PY'
+          import hashlib, json, pathlib, subprocess, sys, wave
+          request_path=pathlib.Path('request.json')
+          request=json.loads(request_path.read_text(encoding='utf-8'))
+          narration=str(request.get('narration') or '').strip()
+          if not narration:
+              raise SystemExit('Director private story request is missing its approved narration text.')
+          plan=request.get('plan') or {}
+          duration=sum(float(scene['duration_seconds']) for scene in plan.get('scenes',[]))
+          if duration <= 0 or duration > 180:
+              raise SystemExit('Director story plan has an invalid total duration.')
+          root=pathlib.Path('request-store')/'render-queue'/'assets'/request['job_id']
+          root.mkdir(parents=True,exist_ok=True)
+          raw=root/'narration_raw.wav'
+          audio=root/'narration.wav'
+          subprocess.run(['espeak-ng','-v','en-us','-s','160','-w',str(raw),narration],check=True)
+          with wave.open(str(raw),'rb') as wav:
+              speech_duration=wav.getnframes()/float(wav.getframerate())
+          if speech_duration < 0.5 or speech_duration > duration:
+              raise SystemExit('Narration speech duration does not fit the authored Director plan.')
+          subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-i',str(raw),
+                          '-af','apad','-t',str(duration),'-ar','22050','-ac','1',
+                          '-c:a','pcm_s16le',str(audio)],check=True)
+          with wave.open(str(audio),'rb') as wav:
+              audio_duration=wav.getnframes()/float(wav.getframerate())
+          timeline={'schema_version':1,'duration_seconds':audio_duration,
+                    'segments':[{'text':narration,'start_seconds':0.08,
+                                 'end_seconds':max(0.2,speech_duration-0.08),'scene_index':0}]}
+          timeline_path=root/'audio_timeline.json'
+          timeline_path.write_text(json.dumps(timeline,ensure_ascii=False,indent=2)+'\\n',encoding='utf-8')
+          sys.path.insert(0,str(pathlib.Path('mythveil')/'engine'))
+          from pipeline.subtitle_engine import write_word_subtitles
+          subtitles=root/'narration_words.ass'
+          write_word_subtitles(timeline_path,subtitles,expected_text=narration,audio_duration=audio_duration)
+          refs={}
+          for key,path in (('narration_audio',audio),('audio_timeline',timeline_path),('word_subtitles',subtitles)):
+              raw_bytes=path.read_bytes()
+              refs[key]={'path':str(path.relative_to('request-store')),
+                         'sha256':hashlib.sha256(raw_bytes).hexdigest(),'bytes':len(raw_bytes)}
+          request['assets']=refs
+          request_path.write_text(json.dumps(request,ensure_ascii=False,indent=2)+'\\n',encoding='utf-8')
+          print('Private Director narration, measured timing and word-level captions prepared and checksummed.')
+          PY
       - name: Render on hosted runner
         if: env.RENDER_ENGINE == 'stickstage' || env.RENDER_ENGINE == 'director'
         run: |
