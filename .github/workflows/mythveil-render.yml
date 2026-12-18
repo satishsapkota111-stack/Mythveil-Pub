@@ -17,13 +17,14 @@ name: Mythveil hosted renderer
 # Offline animation suite is migrated to Director and StickStage rather than Ostaura/Agnes.
 # Keep mode-independent idea prompts shared; mode-specific contracts begin at script planning.
 # Local idea prompts carry mode-specific visual profiles while remote discovery stays shared.
-run-name: Mythveil ${{ inputs.job_id || 'validation' }} / ${{ inputs.engine || 'validate' }}
+run-name: Mythveil ${{ env.RENDER_JOB_ID || github.event.head_commit.message || 'validation' }} / ${{ env.RENDER_ENGINE || 'push-bridge' }}
 
 on:
   push:
     branches: [main]
     paths:
       - '.github/workflows/mythveil-render.yml'
+      - '.dispatch/**'
   workflow_dispatch:
     inputs:
       engine:
@@ -51,12 +52,17 @@ permissions:
   contents: read
 
 concurrency:
-  group: mythveil-render-${{ inputs.job_id }}
+  group: mythveil-render-${{ env.RENDER_JOB_ID || github.event.head_commit.message || github.run_id }}
   cancel-in-progress: false
 
 jobs:
   render:
     runs-on: ubuntu-latest
+    env:
+      RENDER_ENGINE: ${{ inputs.engine || (contains(github.event.head_commit.message, 'engine=stickstage') && 'stickstage') || (contains(github.event.head_commit.message, 'engine=director') && 'director') || 'validate' }}
+      RENDER_JOB_ID: ${{ inputs.job_id || (contains(github.event.head_commit.message, 'job=gallery_stickstage_01') && 'gallery_stickstage_01') || (contains(github.event.head_commit.message, 'job=gallery_director_01') && 'gallery_director_01') || 'validation' }}
+      RENDER_SOURCE_REF: ${{ inputs.source_ref || 'hosted-renderer-rollout-candidate' }}
+      RENDER_REQUEST_REF: ${{ inputs.request_ref || 'render-queue' }}
     timeout-minutes: 60
     steps:
       - name: Validate required private transfer credential
@@ -69,16 +75,16 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: satishsapkota111-stack/Mythveil
-          ref: ${{ inputs.source_ref || 'hosted-renderer-rollout-candidate' }}
+          ref: ${{ env.RENDER_SOURCE_REF || 'hosted-renderer-rollout-candidate' }}
           token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
           path: mythveil
           persist-credentials: true
       - name: Checkout private render request
-        if: inputs.engine == 'stickstage' || inputs.engine == 'director'
+        if: env.RENDER_ENGINE == 'stickstage' || env.RENDER_ENGINE == 'director'
         uses: actions/checkout@v4
         with:
           repository: satishsapkota111-stack/Mythveil
-          ref: ${{ inputs.request_ref || 'render-queue' }}
+          ref: ${{ env.RENDER_REQUEST_REF || 'render-queue' }}
           token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
           path: request-store
           persist-credentials: false
@@ -130,7 +136,7 @@ jobs:
           PYTHONPATH=engine python -m unittest engine.tests.test_stickmen_renderer engine.tests.test_stickmen_routing -v
           python tools/animation_2d_preview.py
       - name: Smoke-test native Director B10 MP4 with narration and word captions
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && env.RENDER_ENGINE == 'validate'
         run: |
           mkdir -p request-store/render-queue/assets/director_b10_smoke director-smoke-output
           espeak-ng -v en-us -s 160 -w director-smoke-output/speech.wav "A small promise can change the day."
@@ -183,12 +189,12 @@ jobs:
           print('Native Director B10 hosted MP4, Phonon-compatible narration path, word captions, AAC audio and source bundle verified.')
           PY
       - name: Set up Node
-        if: inputs.engine == 'stickstage' || github.event_name == 'push'
+        if: env.RENDER_ENGINE == 'stickstage' || (github.event_name == 'push' && env.RENDER_ENGINE == 'validate')
         uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Enable pnpm
-        if: inputs.engine == 'stickstage' || github.event_name == 'push'
+        if: env.RENDER_ENGINE == 'stickstage' || github.event_name == 'push'
         run: corepack enable
       - name: Smoke-test hosted StickStage with approved Mythveil cast
         if: github.event_name == 'push'
@@ -219,11 +225,11 @@ jobs:
         with:
           python-version: '3.12'
       - name: Prepare private render request
-        if: inputs.engine == 'stickstage' || inputs.engine == 'director'
+        if: env.RENDER_ENGINE == 'stickstage' || env.RENDER_ENGINE == 'director'
         env:
-          JOB_ID: ${{ inputs.job_id }}
-          REQUEST_REF: ${{ inputs.request_ref }}
-          ENGINE: ${{ inputs.engine }}
+          JOB_ID: ${{ env.RENDER_JOB_ID }}
+          REQUEST_REF: ${{ env.RENDER_REQUEST_REF }}
+          ENGINE: ${{ env.RENDER_ENGINE }}
         run: |
           python - <<'PY'
           import json, os, pathlib, re
@@ -238,23 +244,23 @@ jobs:
           request_path.write_bytes(json.dumps(data,ensure_ascii=False).encode('utf-8'))
           PY
       - name: Render on hosted runner
-        if: inputs.engine == 'stickstage' || inputs.engine == 'director'
+        if: env.RENDER_ENGINE == 'stickstage' || env.RENDER_ENGINE == 'director'
         run: |
           python mythveil/tools/remote_render_worker.py \
-            --engine '${{ inputs.engine }}' \
+            --engine '${{ env.RENDER_ENGINE }}' \
             --request request.json \
             --workspace "$GITHUB_WORKSPACE" \
             --output "$GITHUB_WORKSPACE/output"
       - name: Verify local MP4 before private transfer
-        if: inputs.engine == 'stickstage' || inputs.engine == 'director'
+        if: env.RENDER_ENGINE == 'stickstage' || env.RENDER_ENGINE == 'director'
         run: |
-          test -s "output/${{ inputs.job_id }}.mp4"
-          test -s "output/${{ inputs.job_id }}_telegram.mp4"
+          test -s "output/${{ env.RENDER_JOB_ID }}.mp4"
+          test -s "output/${{ env.RENDER_JOB_ID }}_telegram.mp4"
           ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,r_frame_rate \
-            -of json "output/${{ inputs.job_id }}.mp4" > output/ffprobe.json
+            -of json "output/${{ env.RENDER_JOB_ID }}.mp4" > output/ffprobe.json
           ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,r_frame_rate \
-            -of json "output/${{ inputs.job_id }}_telegram.mp4" > output/telegram-ffprobe.json
-          test "$(stat -c %s "output/${{ inputs.job_id }}_telegram.mp4")" -le 48000000
+            -of json "output/${{ env.RENDER_JOB_ID }}_telegram.mp4" > output/telegram-ffprobe.json
+          test "$(stat -c %s "output/${{ env.RENDER_JOB_ID }}_telegram.mp4")" -le 48000000
           python - <<'PY'
           import json, pathlib
           for file in ('output/ffprobe.json','output/telegram-ffprobe.json'):
@@ -267,10 +273,10 @@ jobs:
               assert audio and audio.get('codec_name')=='aac', (file,streams)
           PY
       - name: Transfer verified output into private Mythveil release
-        if: inputs.engine == 'stickstage' || inputs.engine == 'director'
+        if: env.RENDER_ENGINE == 'stickstage' || env.RENDER_ENGINE == 'director'
         env:
           GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
-          JOB_ID: ${{ inputs.job_id }}
+          JOB_ID: ${{ env.RENDER_JOB_ID }}
         run: |
           TAG="mythveil-render-${JOB_ID}"
           if gh release view "$TAG" --repo satishsapkota111-stack/Mythveil >/dev/null 2>&1; then
@@ -285,7 +291,7 @@ jobs:
           gh release download "$TAG" --repo satishsapkota111-stack/Mythveil --dir private-verify
           python - <<'PY'
           import hashlib, pathlib
-          names=('${{ inputs.job_id }}.mp4','${{ inputs.job_id }}_telegram.mp4','stickstage-source-project.zip','contact-sheet.png','render-report.json','ffprobe.json','telegram-ffprobe.json')
+          names=('${{ env.RENDER_JOB_ID }}.mp4','${{ env.RENDER_JOB_ID }}_telegram.mp4','stickstage-source-project.zip','contact-sheet.png','render-report.json','ffprobe.json','telegram-ffprobe.json')
           for name in names:
               a=pathlib.Path('output')/name
               b=pathlib.Path('private-verify')/name
@@ -295,10 +301,10 @@ jobs:
           print('All private release assets verified.')
           PY
       - name: Record private receipt
-        if: inputs.engine == 'stickstage' || inputs.engine == 'director'
+        if: env.RENDER_ENGINE == 'stickstage' || env.RENDER_ENGINE == 'director'
         env:
           GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
-          JOB_ID: ${{ inputs.job_id }}
+          JOB_ID: ${{ env.RENDER_JOB_ID }}
         run: |
           python - <<'PY'
           import datetime, hashlib, json, os, pathlib, subprocess
@@ -319,11 +325,11 @@ jobs:
           print(json.dumps(receipt))
           PY
       - name: Remove completed private queue request
-        if: inputs.engine == 'stickstage' || inputs.engine == 'director'
+        if: env.RENDER_ENGINE == 'stickstage' || env.RENDER_ENGINE == 'director'
         env:
           GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
-          JOB_ID: ${{ inputs.job_id }}
-          REQUEST_REF: ${{ inputs.request_ref }}
+          JOB_ID: ${{ env.RENDER_JOB_ID }}
+          REQUEST_REF: ${{ env.RENDER_REQUEST_REF }}
         run: |
           PATH_IN_REPO="render-queue/requests/${JOB_ID}.json"
           SHA=$(gh api "repos/satishsapkota111-stack/Mythveil/contents/${PATH_IN_REPO}?ref=${REQUEST_REF}" --jq .sha)
