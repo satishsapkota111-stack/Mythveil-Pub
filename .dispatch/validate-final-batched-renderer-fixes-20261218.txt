@@ -1,0 +1,3 @@
+Private Mythveil source branch: hosted-renderer-rollout-candidate
+Private source head: 4292629abf5cb1e9708f51e50d902352c1bf89ad
+Includes wide-default StickStage camera, explicit style regression, hosted movement/native QA smoke, generalized planted-foot Director gait, frame-rate collision sampling, and time-of-day/mixed lighting support. Public workflow movement smoke path corrected to inspect the upstream checkout. Run full validation.
