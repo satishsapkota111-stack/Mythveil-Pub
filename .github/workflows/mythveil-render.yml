@@ -273,6 +273,9 @@ jobs:
           if request.get('project_id') == 'b10_shared_umbrella' and request.get('voice_over') is False:
               print('Native B10 project uses the default no-narration workflow; captions and original sound stems are authored in the private project.')
               raise SystemExit(0)
+          if isinstance(request.get('director_plan'),dict):
+              print('Generic B10 plan uses its private scene captions and original synthesized audio; narration remains opt-in.')
+              raise SystemExit(0)
           narration=str(request.get('narration') or '').strip()
           if not narration:
               raise SystemExit('Director private story request is missing its approved narration text.')
