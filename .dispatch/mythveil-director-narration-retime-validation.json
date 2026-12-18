@@ -1,0 +1,5 @@
+{
+  "purpose": "re-run full hosted Mythveil renderer regression after retiming Director scenes/actions to measured private WAV duration",
+  "source_ref": "hosted-renderer-rollout-candidate",
+  "job_id": "director_media_smoke_20261218"
+}
