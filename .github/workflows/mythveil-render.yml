@@ -1,5 +1,5 @@
 name: Mythveil hosted renderer
-# Validation source is the isolated private rollout candidate; no production branch merge occurs here.
+# Hosted smoke source is the current Director/StickStage integration PR head; production routing stays disabled.
 # The offline suite asserts Director provider snapshots for all special workflows.
 # Validate current candidate commit via billing-independent public runner.
 # Revalidate after explicit Cf/An creator duration contract fix.
@@ -39,7 +39,7 @@ on:
       source_ref:
         description: Private Mythveil source branch or commit
         required: true
-        default: hosted-renderer-rollout-candidate
+        default: director-b10-native-renderer
         type: string
       request_ref:
         description: Private Mythveil branch holding the one-time render request
