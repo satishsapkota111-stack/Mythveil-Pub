@@ -221,6 +221,46 @@ jobs:
           assert pathlib.Path('stickstage-cafe-smoke-output/stickstage-source-project.zip').is_file()
           print('Second unrelated StickStage cafe environment rendered and verified.')
           PY
+      - name: Smoke-test StickStage movement with wide coverage and native QA
+        if: github.event_name == 'push' && env.RENDER_ENGINE == 'validate'
+        run: |
+          python - <<'PY'
+          import json, pathlib
+          request=json.loads(pathlib.Path('mythveil/tools/stickstage_smoke_request.json').read_text())
+          request['job_id']='stickstage_movement_smoke'
+          request['script']['title']='A walk across the platform'
+          request['script']['premise']='One friend takes a few steps while the other leaves a clear path.'
+          request['script']['set']='office-1'
+          request['script'].pop('style',None)
+          request['script']['beats'][0]['line']='I will walk to the center.'
+          request['script']['beats'][0]['actions']=[{
+            'who':request['script']['beats'][0]['speaker'],'do':'walkTo','mark':'center',
+            'at':{'ms':0},'speed':'walk'
+          }]
+          request['script']['beats'][1]['line']='I will keep a little space.'
+          request['script']['beats'][2]['line']='That feels much better.'
+          pathlib.Path('stickstage-movement-request.json').write_text(json.dumps(request,indent=2))
+          PY
+          python mythveil/tools/remote_render_worker.py \
+            --engine stickstage \
+            --request stickstage-movement-request.json \
+            --workspace "$GITHUB_WORKSPACE" \
+            --output "$GITHUB_WORKSPACE/stickstage-movement-smoke-output"
+          python - <<'PY'
+          import json, pathlib
+          root=pathlib.Path('stickstage-movement-smoke-output')
+          report=json.loads((root/'render-report.json').read_text())
+          direct=report['native_report']
+          assert direct.get('validate',{}).get('ok') is True
+          assert direct.get('check',{}).get('ok') is True, direct.get('check')
+          assert pathlib.Path(root/'stickstage_movement_smoke.mp4').is_file()
+          project=pathlib.Path('mythveil')/'public'/'skits'/'stickstage_movement_smoke'/'skit.json'
+          data=json.loads(project.read_text())
+          assert data['style']=='sitcom', data['style']
+          action=data['scenes'][0]['beats'][0]['actions'][0]
+          assert action['do']=='walkTo' and action['mark']=='center'
+          print('Movement story passed upstream schema validation and native visual/story QA; wide coverage default verified.')
+          PY
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
