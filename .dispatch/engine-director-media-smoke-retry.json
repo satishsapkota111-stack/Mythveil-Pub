@@ -1,0 +1,4 @@
+{
+  "purpose": "private end-to-end Director render retry after summing per-scene durations against narration media",
+  "private_request": "render-queue/requests/director_media_smoke_20261218.json"
+}
