@@ -1,0 +1,4 @@
+{
+  "purpose": "full final suite after production fail-closed gate tests updated to the current human-review message",
+  "source_ref": "hosted-renderer-rollout-candidate"
+}
