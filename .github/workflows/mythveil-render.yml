@@ -319,6 +319,8 @@ jobs:
           first=data['scenes'][0]['beats'][0]['actions'][0]
           second=data['scenes'][1]['beats'][0]['actions'][0]
           assert first['do']=='hold' and first['prop']=='cup'
+          holder=next(member for member in data['scenes'][1]['cast'] if member['id']==first['who'])
+          assert holder['holding']=={'prop':'cup','hand':'R'}
           assert second['do']=='putAway' and second['hand']=='R' and 'prop' not in second
           assert pathlib.Path(root/'stickstage_prop_smoke.mp4').is_file()
           print('Pinned upstream prop catalog, hold/release lifecycle, native QA and MP4 verified.')
