@@ -1,0 +1,2 @@
+Private Mythveil source head: 3b06097159cf917c635e123e82de7e910910f01e
+Removed remaining character-name-specific 'beside pip' placement from generalized Director prop anchoring; generic right-side placement now depends only on semantic placement. Added regression guard. Run full suite and hosted smoke.
