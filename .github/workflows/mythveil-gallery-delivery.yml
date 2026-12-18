@@ -67,7 +67,7 @@ jobs:
           cp ../inbox/gallery_stickstage_01.mp4 tools/phone-inbox/
           git config user.name "Mythveil Gallery Delivery"
           git config user.email "mythveil-gallery-delivery@users.noreply.github.com"
-          git add tools/phone-inbox/gallery_director_01.mp4 tools/phone-inbox/gallery_stickstage_01.mp4
+          git add -f tools/phone-inbox/gallery_director_01.mp4 tools/phone-inbox/gallery_stickstage_01.mp4
           if git diff --cached --quiet; then
             echo "Private phone-inbox branch already contains the exact videos."
           else
