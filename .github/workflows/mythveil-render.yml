@@ -303,6 +303,15 @@ jobs:
           gh api --method DELETE "repos/satishsapkota111-stack/Mythveil/contents/${PATH_IN_REPO}" \
             -f message="Complete hosted render request ${JOB_ID}" \
             -f sha="${SHA}" -f branch="${REQUEST_REF}"
+          ASSET_DIR="render-queue/assets/${JOB_ID}"
+          ASSETS=$(gh api "repos/satishsapkota111-stack/Mythveil/contents/${ASSET_DIR}?ref=${REQUEST_REF}" --jq '.[].path' 2>/dev/null || true)
+          while IFS= read -r ASSET_PATH; do
+            [ -n "$ASSET_PATH" ] || continue
+            ASSET_SHA=$(gh api "repos/satishsapkota111-stack/Mythveil/contents/${ASSET_PATH}?ref=${REQUEST_REF}" --jq .sha)
+            gh api --method DELETE "repos/satishsapkota111-stack/Mythveil/contents/${ASSET_PATH}" \
+              -f message="Remove private render asset ${JOB_ID}" \
+              -f sha="${ASSET_SHA}" -f branch="${REQUEST_REF}"
+          done <<< "$ASSETS"
 
 # Validation trigger note: rerun after restoring mode-specific compact prompt contracts.
 
@@ -327,3 +336,5 @@ jobs:
 # Validation rerun marker: stickstage-character-namespace-fix-2026-12-18
 
 # Validation rerun marker: stickstage-namespace-contract-fix-2026-12-18
+
+# Private audio and subtitle assets are deleted from the render queue after successful private receipt.
