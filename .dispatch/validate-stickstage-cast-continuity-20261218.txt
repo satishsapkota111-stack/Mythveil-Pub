@@ -1,0 +1,1 @@
+Validate collision-safe movement staging and stable cast positions before the private Shared Umbrella review render.
