@@ -313,17 +313,20 @@ jobs:
           for FILE in review-keyframes.jpg contact-sheet.png render-report.json; do
             test -s "output/${FILE}"
             PATH_IN_REPO="render-queue/reviews/${JOB_ID}/${FILE}"
-            CONTENT=$(base64 -w0 "output/${FILE}")
+            base64 -w0 "output/${FILE}" > "${RUNNER_TEMP}/review-content.b64"
             EXISTING_SHA=$(gh api "repos/satishsapkota111-stack/Mythveil/contents/${PATH_IN_REPO}?ref=${REQUEST_REF}" --jq .sha 2>/dev/null || true)
             if [ -n "${EXISTING_SHA}" ]; then
-              gh api --method PUT "repos/satishsapkota111-stack/Mythveil/contents/${PATH_IN_REPO}" \
-                -f message="Refresh private review file ${FILE} for ${JOB_ID}" \
-                -f content="${CONTENT}" -f sha="${EXISTING_SHA}" -f branch="${REQUEST_REF}"
+              jq -n --arg message "Refresh private review file ${FILE} for ${JOB_ID}" \
+                --rawfile content "${RUNNER_TEMP}/review-content.b64" --arg sha "${EXISTING_SHA}" \
+                --arg branch "${REQUEST_REF}" \
+                '{message:$message,content:$content,sha:$sha,branch:$branch}' > "${RUNNER_TEMP}/review-payload.json"
             else
-              gh api --method PUT "repos/satishsapkota111-stack/Mythveil/contents/${PATH_IN_REPO}" \
-                -f message="Save private review file ${FILE} for ${JOB_ID}" \
-                -f content="${CONTENT}" -f branch="${REQUEST_REF}"
+              jq -n --arg message "Save private review file ${FILE} for ${JOB_ID}" \
+                --rawfile content "${RUNNER_TEMP}/review-content.b64" --arg branch "${REQUEST_REF}" \
+                '{message:$message,content:$content,branch:$branch}' > "${RUNNER_TEMP}/review-payload.json"
             fi
+            gh api --method PUT "repos/satishsapkota111-stack/Mythveil/contents/${PATH_IN_REPO}" \
+              --input "${RUNNER_TEMP}/review-payload.json"
           done
       - name: Transfer verified output into private Mythveil release
         if: env.RENDER_ENGINE == 'stickstage' || env.RENDER_ENGINE == 'director'
