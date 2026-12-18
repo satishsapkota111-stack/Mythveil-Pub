@@ -69,7 +69,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: satishsapkota111-stack/Mythveil
-          ref: ${{ inputs.source_ref || 'hosted-renderer-rollout-candidate' }}
+          ref: ${{ inputs.source_ref || 'director-b10-authoring-foundation' }}
           token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
           path: mythveil
           persist-credentials: true
@@ -101,7 +101,7 @@ jobs:
         run: |
           python --version
           python -m compileall -q engine tools
-          python -m unittest engine.tests.test_external_renderer_contract engine.tests.test_content_profiles engine.tests.test_stickstage_adapter engine.tests.test_stickmen_routing engine.tests.test_remote_renderer_client -v
+          python -m unittest engine.tests.test_external_renderer_contract engine.tests.test_content_profiles engine.tests.test_stickstage_adapter engine.tests.test_stickmen_routing engine.tests.test_remote_renderer_client engine.tests.test_director_project -v
           python -m json.tool engine/config/renderers.json >/dev/null
       - name: Run full Mythveil offline validation suite
         working-directory: mythveil
@@ -260,3 +260,5 @@ jobs:
 # Validation rerun marker: trend-prompt-original-cast-test-2026-12-18
 
 # Validation rerun marker: approved-nova-pip-mira-jax-cast-2026-12-18
+
+# Validation rerun marker: director-b10-authoring-foundation-2026-12-18
