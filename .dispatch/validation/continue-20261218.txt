@@ -1,0 +1,3 @@
+Private source ref: hosted-renderer-rollout-candidate
+Purpose: rerun complete offline validation, Director fail-closed guard, and hosted StickStage smoke after the latest private candidate updates.
+No story render or Gallery delivery is requested by this validation marker.
