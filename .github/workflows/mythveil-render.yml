@@ -60,7 +60,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       RENDER_ENGINE: ${{ inputs.engine || (contains(github.event.head_commit.message, 'engine=stickstage') && 'stickstage') || (contains(github.event.head_commit.message, 'engine=director') && 'director') || 'validate' }}
-      RENDER_JOB_ID: ${{ inputs.job_id || (contains(github.event.head_commit.message, 'job=gallery_stickstage_01') && 'gallery_stickstage_01') || (contains(github.event.head_commit.message, 'job=gallery_director_01') && 'gallery_director_01') || 'validation' }}
+      RENDER_JOB_ID: ${{ inputs.job_id || (contains(github.event.head_commit.message, 'job=gallery_stickstage_01') && 'gallery_stickstage_01') || (contains(github.event.head_commit.message, 'job=gallery_director_01') && 'gallery_director_01') || (contains(github.event.head_commit.message, 'job=shared_umbrella_stickstage_02') && 'shared_umbrella_stickstage_02') || 'validation' }}
       RENDER_SOURCE_REF: ${{ inputs.source_ref || 'hosted-renderer-rollout-candidate' }}
       RENDER_REQUEST_REF: ${{ inputs.request_ref || 'render-queue' }}
     timeout-minutes: 60
