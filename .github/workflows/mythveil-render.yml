@@ -30,7 +30,7 @@ on:
         description: Renderer lane
         required: true
         type: choice
-        options: [validate, stickstage]
+        options: [validate, stickstage, director]
       job_id:
         description: Mythveil job ID (use validation for validation-only runs)
         required: true
@@ -74,7 +74,7 @@ jobs:
           path: mythveil
           persist-credentials: true
       - name: Checkout private render request
-        if: inputs.engine == 'stickstage'
+        if: inputs.engine == 'stickstage' || inputs.engine == 'director'
         uses: actions/checkout@v4
         with:
           repository: satishsapkota111-stack/Mythveil
@@ -87,7 +87,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install offline validation dependency
-        run: python -m pip install --disable-pip-version-check Pillow
+        run: python -m pip install --disable-pip-version-check Pillow numpy
       - name: Ensure FFmpeg is available for media smoke tests
         run: |
           sudo apt-get update -qq
@@ -141,8 +141,8 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Prepare private request and pinned renderer
-        if: inputs.engine == 'stickstage'
+      - name: Prepare private render request
+        if: inputs.engine == 'stickstage' || inputs.engine == 'director'
         env:
           JOB_ID: ${{ inputs.job_id }}
           REQUEST_REF: ${{ inputs.request_ref }}
@@ -159,10 +159,8 @@ jobs:
           request_path=pathlib.Path('request.json')
           request_path.write_bytes(json.dumps(data,ensure_ascii=False).encode('utf-8'))
           PY
-          git clone https://github.com/tamtree-ai/stick-stage.git stick-stage
-          git -C stick-stage checkout fc57ad91d4058d6cd90beb2a51566bd0d20ed100
       - name: Render on hosted runner
-        if: inputs.engine == 'stickstage'
+        if: inputs.engine == 'stickstage' || inputs.engine == 'director'
         run: |
           python mythveil/tools/remote_render_worker.py \
             --engine '${{ inputs.engine }}' \
@@ -170,7 +168,7 @@ jobs:
             --workspace "$GITHUB_WORKSPACE" \
             --output "$GITHUB_WORKSPACE/output"
       - name: Verify local MP4 before private transfer
-        if: inputs.engine == 'stickstage'
+        if: inputs.engine == 'stickstage' || inputs.engine == 'director'
         run: |
           test -s "output/${{ inputs.job_id }}.mp4"
           test -s "output/${{ inputs.job_id }}_telegram.mp4"
@@ -191,7 +189,7 @@ jobs:
               assert audio and audio.get('codec_name')=='aac', (file,streams)
           PY
       - name: Transfer verified output into private Mythveil release
-        if: inputs.engine == 'stickstage'
+        if: inputs.engine == 'stickstage' || inputs.engine == 'director'
         env:
           GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
           JOB_ID: ${{ inputs.job_id }}
@@ -219,7 +217,7 @@ jobs:
           print('All private release assets verified.')
           PY
       - name: Record private receipt
-        if: inputs.engine == 'stickstage'
+        if: inputs.engine == 'stickstage' || inputs.engine == 'director'
         env:
           GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
           JOB_ID: ${{ inputs.job_id }}
@@ -243,7 +241,7 @@ jobs:
           print(json.dumps(receipt))
           PY
       - name: Remove completed private queue request
-        if: inputs.engine == 'stickstage'
+        if: inputs.engine == 'stickstage' || inputs.engine == 'director'
         env:
           GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
           JOB_ID: ${{ inputs.job_id }}
@@ -264,3 +262,5 @@ jobs:
 # Validation rerun marker: director-b10-authoring-foundation-2026-12-18
 
 # Validation rerun marker: director-b10-authoring-hardening-2026-12-18
+
+# Validation rerun marker: director-b10-native-renderer-2026-12-18
