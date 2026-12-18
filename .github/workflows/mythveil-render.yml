@@ -101,7 +101,7 @@ jobs:
         run: |
           python --version
           python -m compileall -q engine tools
-          python -m unittest engine.tests.test_external_renderer_contract engine.tests.test_content_profiles engine.tests.test_stickstage_adapter engine.tests.test_stickmen_routing engine.tests.test_remote_renderer_client engine.tests.test_director_project -v
+          python -m unittest engine.tests.test_external_renderer_contract engine.tests.test_content_profiles engine.tests.test_stickstage_adapter engine.tests.test_stickmen_routing engine.tests.test_remote_renderer_client engine.tests.test_director_project engine.tests.test_director_b10_renderer -v
           python -m json.tool engine/config/renderers.json >/dev/null
       - name: Run full Mythveil offline validation suite
         working-directory: mythveil
@@ -129,6 +129,32 @@ jobs:
           python tools/animation_2d_tests.py
           PYTHONPATH=engine python -m unittest engine.tests.test_stickmen_renderer engine.tests.test_stickmen_routing -v
           python tools/animation_2d_preview.py
+      - name: Smoke-test native Director B10 MP4 on hosted runner
+        if: github.event_name == 'push'
+        run: |
+          python mythveil/tools/remote_render_worker.py \\
+            --engine director \\
+            --request mythveil/tools/director_b10_smoke_request.json \\
+            --workspace "$GITHUB_WORKSPACE" \\
+            --output "$GITHUB_WORKSPACE/director-smoke-output"
+          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,r_frame_rate \\
+            -show_entries format=duration -of json director-smoke-output/director_b10_smoke.mp4 > director-smoke-output/ffprobe.json
+          python - <<'PY'
+          import json, pathlib
+          data=json.loads(pathlib.Path('director-smoke-output/ffprobe.json').read_text())
+          streams=data.get('streams',[])
+          video=next((x for x in streams if x.get('codec_type')=='video'),None)
+          audio=next((x for x in streams if x.get('codec_type')=='audio'),None)
+          assert video and video.get('codec_name')=='h264'
+          assert (video.get('width'),video.get('height'))==(1080,1920)
+          assert video.get('r_frame_rate')=='60/1'
+          assert audio and audio.get('codec_name')=='aac'
+          duration=float(data['format']['duration'])
+          assert 3.9 <= duration <= 4.1, duration
+          assert pathlib.Path('director-smoke-output/contact-sheet.png').is_file()
+          assert pathlib.Path('director-smoke-output/stickstage-source-project.zip').is_file()
+          print('Native Director B10 hosted smoke MP4, audio, timeline, contact sheet and source bundle verified.')
+          PY
       - name: Set up Node
         if: inputs.engine == 'stickstage'
         uses: actions/setup-node@v4
@@ -265,3 +291,5 @@ jobs:
 # Validation rerun marker: director-b10-authoring-hardening-2026-12-18
 
 # Validation rerun marker: director-b10-native-renderer-2026-12-18
+
+# Native Director B10 smoke render is ephemeral validation only; no private story is released.
