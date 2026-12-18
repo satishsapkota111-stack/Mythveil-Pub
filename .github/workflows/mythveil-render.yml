@@ -137,7 +137,7 @@ jobs:
           python tools/animation_2d_tests.py
           PYTHONPATH=engine python -m unittest engine.tests.test_stickmen_renderer engine.tests.test_stickmen_routing -v
           python tools/animation_2d_preview.py
-      - name: Verify Director B10 fail-closed guard while native pipeline is unavailable
+      - name: Verify Director B10 rejects generic plans without an approved private project ID
         if: github.event_name == 'push' && env.RENDER_ENGINE == 'validate'
         working-directory: mythveil
         run: |
@@ -153,7 +153,7 @@ jobs:
           test "$status" -ne 0
           grep -F "Director B10 request must name the approved private project_id" "$GITHUB_WORKSPACE/director-guard.log"
           test ! -e "$GITHUB_WORKSPACE/director-smoke-output/director_b10_smoke.mp4"
-          echo "PASS: Director fallback is blocked; no misleading MP4 can be emitted."
+          echo "PASS: generic Director plans are rejected; only the private story-specific B10 project can render."
       - name: Set up Node
         if: env.RENDER_ENGINE == 'stickstage' || (github.event_name == 'push' && env.RENDER_ENGINE == 'validate')
         uses: actions/setup-node@v4
