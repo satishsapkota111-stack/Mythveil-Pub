@@ -256,7 +256,8 @@ jobs:
           assert pathlib.Path(root/'stickstage_movement_smoke.mp4').is_file()
           project=pathlib.Path('stick-stage')/'public'/'skits'/'stickstage_movement_smoke'/'skit.json'
           data=json.loads(project.read_text())
-          assert data['style']=='sitcom', data['style']
+          assert data['style']=='classic', data['style']
+          assert data['scenes'][-1]['beats'][0]['shot']['framing']=='two'
           action=data['scenes'][0]['beats'][0]['actions'][0]
           assert action['do']=='walkTo' and action['mark']=='center'
           print('Movement story passed upstream schema validation and native visual/story QA; wide coverage default verified.')
