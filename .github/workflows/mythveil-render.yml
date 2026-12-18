@@ -254,7 +254,7 @@ jobs:
           assert direct.get('validate',{}).get('ok') is True
           assert direct.get('check',{}).get('ok') is True, direct.get('check')
           assert pathlib.Path(root/'stickstage_movement_smoke.mp4').is_file()
-          project=pathlib.Path('mythveil')/'public'/'skits'/'stickstage_movement_smoke'/'skit.json'
+          project=pathlib.Path('stick-stage')/'public'/'skits'/'stickstage_movement_smoke'/'skit.json'
           data=json.loads(project.read_text())
           assert data['style']=='sitcom', data['style']
           action=data['scenes'][0]['beats'][0]['actions'][0]
