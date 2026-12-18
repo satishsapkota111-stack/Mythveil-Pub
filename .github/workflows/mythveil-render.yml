@@ -146,6 +146,7 @@ jobs:
         env:
           JOB_ID: ${{ inputs.job_id }}
           REQUEST_REF: ${{ inputs.request_ref }}
+          ENGINE: ${{ inputs.engine }}
         run: |
           python - <<'PY'
           import json, os, pathlib, re
@@ -154,7 +155,7 @@ jobs:
               raise SystemExit('Invalid job ID')
           request=pathlib.Path('request-store')/'render-queue'/'requests'/(job+'.json')
           data=json.loads(request.read_text(encoding='utf-8'))
-          if data.get('job_id') != job or data.get('engine') != 'stickstage':
+          if data.get('job_id') != job or data.get('engine') != os.environ['ENGINE']:
               raise SystemExit('Private request identity or engine mismatch')
           request_path=pathlib.Path('request.json')
           request_path.write_bytes(json.dumps(data,ensure_ascii=False).encode('utf-8'))
