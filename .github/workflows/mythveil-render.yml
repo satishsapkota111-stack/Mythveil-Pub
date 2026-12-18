@@ -387,7 +387,7 @@ jobs:
             -f message="Complete hosted render request ${JOB_ID}" \
             -f sha="${SHA}" -f branch="${REQUEST_REF}"
           ASSET_DIR="render-queue/assets/${JOB_ID}"
-          ASSETS=$(gh api "repos/satishsapkota111-stack/Mythveil/contents/${ASSET_DIR}?ref=${REQUEST_REF}" --jq '.[].path' 2>/dev/null || true)
+          ASSETS=$(gh api "repos/satishsapkota111-stack/Mythveil/contents/${ASSET_DIR}?ref=${REQUEST_REF}" --jq 'if type == "array" then .[].path else empty end' 2>/dev/null || true)
           while IFS= read -r ASSET_PATH; do
             [ -n "$ASSET_PATH" ] || continue
             ASSET_SHA=$(gh api "repos/satishsapkota111-stack/Mythveil/contents/${ASSET_PATH}?ref=${REQUEST_REF}" --jq .sha)
