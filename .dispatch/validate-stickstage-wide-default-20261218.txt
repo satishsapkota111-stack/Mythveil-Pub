@@ -1,0 +1,4 @@
+Private source branch: hosted-renderer-rollout-candidate
+Private source commit: 4597e1fc740d899415821119aab2ac9fa848b424
+Change: default StickStage story coverage to upstream sitcom wide-only camera policy; preserve explicit style overrides; regression test default and override behavior.
+Validation: run full offline suite and hosted two-environment StickStage smoke. Production routing remains disabled; no Gallery delivery.
