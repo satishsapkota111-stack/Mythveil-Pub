@@ -1,0 +1,1 @@
+Validate two unrelated generalized Director stories plus collision and prop-contact fail-closed gates.
