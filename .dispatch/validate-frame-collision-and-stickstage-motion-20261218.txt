@@ -1,0 +1,4 @@
+Private source branch: hosted-renderer-rollout-candidate
+Private source head: 2bb7bb3c9638bcba766e5dee4c58783949839a80
+Changes: StickStage defaults to wide sitcom camera coverage with explicit style overrides tested; hosted movement smoke checks native QA; Director collision checks sample every rendered frame (60 fps) rather than 12 fps.
+Run full offline validation and hosted renderer smokes. Keep production routing disabled.
