@@ -1,5 +1,5 @@
 {
-  "purpose": "isolated validation of the native B10 story-project launcher and Director worker route; no render request and no Gallery delivery",
+  "purpose": "isolated validation of Creator-to-native B10 scene authoring, private archive transport and worker routing; no render request and no Gallery delivery",
   "source_ref": "director-native-b10-production",
-  "dispatch_id": "native_b10_contract_r3"
+  "dispatch_id": "native_b10_creator_integration_r4"
 }
