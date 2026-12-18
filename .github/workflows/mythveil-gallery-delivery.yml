@@ -1,0 +1,77 @@
+name: Mythveil private phone Gallery delivery
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.dispatch/gallery-delivery/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mythveil-private-gallery-delivery
+  cancel-in-progress: false
+
+jobs:
+  stage-private-media:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Validate private transfer credential
+        env:
+          PRIVATE_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+        run: test -n "$PRIVATE_TOKEN" || { echo 'MYTHVEIL_PRIVATE_TOKEN is required'; exit 1; }
+
+      - name: Download verified master videos from private releases
+        env:
+          GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+        run: |
+          mkdir -p inbox
+          gh release download mythveil-render-gallery_director_01 \
+            --repo satishsapkota111-stack/Mythveil \
+            --pattern gallery_director_01.mp4 --dir inbox
+          gh release download mythveil-render-gallery_stickstage_01 \
+            --repo satishsapkota111-stack/Mythveil \
+            --pattern gallery_stickstage_01.mp4 --dir inbox
+          python - <<'PY'
+          import hashlib, pathlib
+          expected = {
+              "gallery_director_01.mp4": ("2793242", "f9b5329ec7791b1fdfc2d1c91a44bf4caf79f073555f0e103a607b3ed789f652"),
+              "gallery_stickstage_01.mp4": ("8896523", "e720bb3a613422352918c48ea7d7da77e49d294a3183edeeb41829d049cb88c0"),
+          }
+          for name, (size, digest) in expected.items():
+              path = pathlib.Path("inbox") / name
+              data = path.read_bytes()
+              assert str(len(data)) == size, (name, len(data))
+              assert hashlib.sha256(data).hexdigest() == digest, name + " SHA-256 mismatch"
+          print("Both private master videos passed size and SHA-256 checks.")
+          PY
+
+      - name: Stage videos on private phone-inbox branch
+        env:
+          GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+        run: |
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/satishsapkota111-stack/Mythveil.git" private
+          cd private
+          git fetch origin bridge-prep
+          if git ls-remote --exit-code --heads origin phone-gallery-inbox >/dev/null 2>&1; then
+            git fetch origin phone-gallery-inbox
+            git switch -C phone-gallery-inbox origin/phone-gallery-inbox
+          else
+            git switch -c phone-gallery-inbox origin/bridge-prep
+          fi
+          mkdir -p tools/phone-inbox
+          cp ../inbox/gallery_director_01.mp4 tools/phone-inbox/
+          cp ../inbox/gallery_stickstage_01.mp4 tools/phone-inbox/
+          git config user.name "Mythveil Gallery Delivery"
+          git config user.email "mythveil-gallery-delivery@users.noreply.github.com"
+          git add tools/phone-inbox/gallery_director_01.mp4 tools/phone-inbox/gallery_stickstage_01.mp4
+          if git diff --cached --quiet; then
+            echo "Private phone-inbox branch already contains the exact videos."
+          else
+            git commit -m "Stage verified private render videos for phone Gallery delivery"
+            git push origin HEAD:phone-gallery-inbox
+          fi
+          git rev-parse HEAD
