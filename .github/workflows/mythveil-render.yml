@@ -408,13 +408,18 @@ jobs:
           if request.get('project_id') == 'b10_shared_umbrella' and request.get('voice_over') is False:
               print('Native B10 project uses the default no-narration workflow; captions and original sound stems are authored in the private project.')
               raise SystemExit(0)
-          if isinstance(request.get('director_plan'),dict):
-              print('Generic B10 plan uses its private scene captions and original synthesized audio; narration remains opt-in.')
+          plan=request.get('director_plan') or request.get('plan')
+          asset_refs=request.get('assets') or {}
+          required_assets={'narration_audio','audio_timeline','word_subtitles'}
+          if isinstance(plan,dict) and required_assets <= set(asset_refs):
+              print('Creator-supplied private narration, measured timeline and word captions are referenced; hosted worker will verify their bytes and checksums.')
               raise SystemExit(0)
           narration=str(request.get('narration') or '').strip()
           if not narration:
-              raise SystemExit('Director private story request is missing its approved narration text.')
-          plan=request.get('plan') or {}
+              raise SystemExit('Director private story request needs checksum-bound narration assets or approved narration text.')
+          if not isinstance(plan,dict):
+              raise SystemExit('Director private story request has no explicit plan.')
+          plan=plan or {}
           duration=sum(float(scene['duration_seconds']) for scene in plan.get('scenes',[]))
           if duration <= 0 or duration > 180:
               raise SystemExit('Director story plan has an invalid total duration.')
