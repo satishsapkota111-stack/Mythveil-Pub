@@ -1,0 +1,3 @@
+Private Mythveil source branch: hosted-renderer-rollout-candidate
+Latest source commit: 4292629abf5cb1e9708f51e50d902352c1bf89ad
+Added scene-wide time-of-day grading and mixed warm/cool practical-light pools to the generalized Director compositor, plus contract tests. Also includes planted-foot gait, 60fps collision sampling, StickStage wide coverage and hosted movement smoke. Run full validation.
