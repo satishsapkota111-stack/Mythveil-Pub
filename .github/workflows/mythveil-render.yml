@@ -186,6 +186,41 @@ jobs:
           assert pathlib.Path('stickstage-smoke-output/stickstage_smoke_telegram.mp4').stat().st_size <= 48000000
           print('Hosted StickStage MP4, AAC audio, contact sheet and source bundle verified.')
           PY
+      - name: Smoke-test second unrelated StickStage environment
+        if: github.event_name == 'push' && env.RENDER_ENGINE == 'validate'
+        run: |
+          python - <<'PY'
+          import json, pathlib
+          request=json.loads(pathlib.Path('mythveil/tools/stickstage_smoke_request.json').read_text())
+          request['job_id']='stickstage_cafe_smoke'
+          request['script']['title']='A quiet cafe'
+          request['script']['premise']='Two friends reconnect during a quiet pause in a cafe.'
+          request['script']['set']='cafe-1'
+          request['script']['beats'][0]['line']='This cafe is quieter than the office.'
+          request['script']['beats'][1]['line']='That is why I came here.'
+          request['script']['beats'][2]['line']='Then let us take a proper break.'
+          pathlib.Path('stickstage-cafe-request.json').write_text(json.dumps(request,indent=2))
+          PY
+          python mythveil/tools/remote_render_worker.py \
+            --engine stickstage \
+            --request stickstage-cafe-request.json \
+            --workspace "$GITHUB_WORKSPACE" \
+            --output "$GITHUB_WORKSPACE/stickstage-cafe-smoke-output"
+          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,r_frame_rate \
+            -show_entries format=duration -of json stickstage-cafe-smoke-output/stickstage_cafe_smoke.mp4 > stickstage-cafe-smoke-output/ffprobe.json
+          python - <<'PY'
+          import json, pathlib
+          data=json.loads(pathlib.Path('stickstage-cafe-smoke-output/ffprobe.json').read_text())
+          streams=data.get('streams',[])
+          video=next((x for x in streams if x.get('codec_type')=='video'),None)
+          audio=next((x for x in streams if x.get('codec_type')=='audio'),None)
+          assert video and video.get('codec_name')=='h264'
+          assert video.get('width',0)*16 == video.get('height',0)*9
+          assert audio and audio.get('codec_name')=='aac'
+          assert pathlib.Path('stickstage-cafe-smoke-output/contact-sheet.png').is_file()
+          assert pathlib.Path('stickstage-cafe-smoke-output/stickstage-source-project.zip').is_file()
+          print('Second unrelated StickStage cafe environment rendered and verified.')
+          PY
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
