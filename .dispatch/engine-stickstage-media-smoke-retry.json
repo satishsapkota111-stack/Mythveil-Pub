@@ -1,0 +1,4 @@
+{
+  "purpose": "private StickStage render retry with putAway/drop mapped to pinned upstream hand-only schema",
+  "private_request": "render-queue/requests/stickstage_media_smoke_20261218.json"
+}
