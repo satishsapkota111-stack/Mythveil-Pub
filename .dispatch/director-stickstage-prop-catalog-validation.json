@@ -1,0 +1,4 @@
+{
+  "purpose": "full regression after private Director IK prop lifecycle and StickStage upstream prop catalog integration",
+  "source_ref": "hosted-renderer-rollout-candidate"
+}
