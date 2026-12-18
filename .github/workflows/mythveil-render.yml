@@ -60,7 +60,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       RENDER_ENGINE: ${{ inputs.engine || (contains(github.event.head_commit.message, 'engine=stickstage') && 'stickstage') || (contains(github.event.head_commit.message, 'engine=director') && 'director') || 'validate' }}
-      RENDER_JOB_ID: ${{ inputs.job_id || (contains(github.event.head_commit.message, 'job=gallery_stickstage_01') && 'gallery_stickstage_01') || (contains(github.event.head_commit.message, 'job=gallery_director_01') && 'gallery_director_01') || (contains(github.event.head_commit.message, 'job=shared_umbrella_stickstage_02') && 'shared_umbrella_stickstage_02') || 'validation' }}
+      RENDER_JOB_ID: ${{ inputs.job_id || (contains(github.event.head_commit.message, 'job=gallery_stickstage_01') && 'gallery_stickstage_01') || (contains(github.event.head_commit.message, 'job=gallery_director_01') && 'gallery_director_01') || (contains(github.event.head_commit.message, 'job=shared_umbrella_stickstage_02') && 'shared_umbrella_stickstage_02') || (contains(github.event.head_commit.message, 'job=shared_umbrella_director_b10_01') && 'shared_umbrella_director_b10_01') || 'validation' }}
       RENDER_SOURCE_REF: ${{ inputs.source_ref || 'hosted-renderer-rollout-candidate' }}
       RENDER_REQUEST_REF: ${{ inputs.request_ref || 'render-queue' }}
     timeout-minutes: 60
@@ -151,7 +151,7 @@ jobs:
           status=$?
           set -e
           test "$status" -ne 0
-          grep -F "Director B10 hosted rendering is paused" "$GITHUB_WORKSPACE/director-guard.log"
+          grep -F "Director B10 request must name the approved private project_id" "$GITHUB_WORKSPACE/director-guard.log"
           test ! -e "$GITHUB_WORKSPACE/director-smoke-output/director_b10_smoke.mp4"
           echo "PASS: Director fallback is blocked; no misleading MP4 can be emitted."
       - name: Set up Node
@@ -190,6 +190,17 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Validate native B10 Shared Umbrella project with pinned upstream runtime
+        if: env.RENDER_ENGINE == 'validate'
+        run: |
+          git clone --filter=blob:none --no-checkout https://github.com/doorlessai/stickman-video-director.git b10-runtime
+          git -C b10-runtime sparse-checkout init --cone
+          git -C b10-runtime sparse-checkout set skills/directing-stickman-videos/assets/b10/performance-rain-v3/source
+          git -C b10-runtime checkout 8830d6d0a7372e00a848d8fb5939072a97307e1f
+          python mythveil/engine/b10/shared_umbrella/build.py \
+            --runtime-source "$GITHUB_WORKSPACE/b10-runtime/skills/directing-stickman-videos/assets/b10/performance-rain-v3/source" \
+            --project-root "$GITHUB_WORKSPACE/mythveil/engine/b10/shared_umbrella" \
+            --validate-only
       - name: Prepare private render request
         if: env.RENDER_ENGINE == 'stickstage' || env.RENDER_ENGINE == 'director'
         env:
@@ -218,6 +229,9 @@ jobs:
           import hashlib, json, pathlib, subprocess, sys, wave
           request_path=pathlib.Path('request.json')
           request=json.loads(request_path.read_text(encoding='utf-8'))
+          if request.get('project_id') == 'b10_shared_umbrella' and request.get('voice_over') is False:
+              print('Native B10 project uses the default no-narration workflow; captions and original sound stems are authored in the private project.')
+              raise SystemExit(0)
           narration=str(request.get('narration') or '').strip()
           if not narration:
               raise SystemExit('Director private story request is missing its approved narration text.')
