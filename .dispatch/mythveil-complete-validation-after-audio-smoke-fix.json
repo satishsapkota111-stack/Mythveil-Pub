@@ -1,0 +1,4 @@
+{
+  "purpose": "complete offline and hosted validation after valid audio timeline generation, StickStage bottom caption patch, Director media provenance and production fail-closed gates",
+  "source_ref": "hosted-renderer-rollout-candidate"
+}
