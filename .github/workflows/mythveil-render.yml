@@ -375,3 +375,5 @@ jobs:
 # Validation rerun marker: schema-v2-contract-assertion-refresh-2026-12-18
 
 # Validation rerun marker: include action participants in each StickStage scene (2026-12-18)
+
+# Validation rerun marker: honor StickStage classic camera defaults and explicit style overrides (2026-12-18)
