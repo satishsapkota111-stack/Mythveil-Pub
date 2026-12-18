@@ -61,7 +61,7 @@ jobs:
     env:
       RENDER_ENGINE: ${{ inputs.engine || (contains(github.event.head_commit.message, 'engine=stickstage') && 'stickstage') || (contains(github.event.head_commit.message, 'engine=director') && 'director') || 'validate' }}
       RENDER_JOB_ID: ${{ inputs.job_id || (contains(github.event.head_commit.message, 'job=gallery_stickstage_01') && 'gallery_stickstage_01') || (contains(github.event.head_commit.message, 'job=gallery_director_01') && 'gallery_director_01') || (contains(github.event.head_commit.message, 'job=shared_umbrella_stickstage_02') && 'shared_umbrella_stickstage_02') || (contains(github.event.head_commit.message, 'job=shared_umbrella_director_b10_01') && 'shared_umbrella_director_b10_01') || (contains(github.event.head_commit.message, 'job=shared_umbrella_director_b10_02') && 'shared_umbrella_director_b10_02') || (contains(github.event.head_commit.message, 'job=generic_last_train_b10_01') && 'generic_last_train_b10_01') || (contains(github.event.head_commit.message, 'job=director_media_smoke_20261218') && 'director_media_smoke_20261218') || (contains(github.event.head_commit.message, 'job=stickstage_media_smoke_20261218') && 'stickstage_media_smoke_20261218') || 'validation' }}
-      RENDER_SOURCE_REF: ${{ inputs.source_ref || 'bridge-prep' }}
+      RENDER_SOURCE_REF: ${{ inputs.source_ref || (contains(github.event.head_commit.message, 'source=director-native-b10-production') && 'director-native-b10-production') || 'bridge-prep' }}
       RENDER_REQUEST_REF: ${{ inputs.request_ref || 'render-queue' }}
     timeout-minutes: 60
     steps:
