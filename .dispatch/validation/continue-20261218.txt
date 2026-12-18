@@ -1,3 +1,3 @@
 Private source ref: hosted-renderer-rollout-candidate
-Purpose: rerun full offline validation, Director fail-closed guard, and hosted StickStage smoke after fixing the private rainy-doorway set contract. Hosted smoke must install and register the Mythveil-owned set in the pinned upstream data index and render the two-character smoke skit.
+Purpose: rerun full offline validation, Director fail-closed guard, and hosted StickStage smoke against the latest private Mythveil animated rainy-doorway component. The smoke must compile/register the custom animated backdrop, verify the private set in the upstream catalog, exercise the native umbrella prop, and produce a valid MP4. Also validate the native B10 Shared Umbrella project.
 No production story render, public release, production routing, or Gallery delivery is requested.
