@@ -878,3 +878,5 @@ jobs:
 # Revalidate StickStage production duration contract; source=integration/github-only-production-bridge
 
 # Revalidate the device agent's Jarvis-only offline test contract; source=integration/github-only-production-bridge
+
+# Revalidate fail-closed special Director readiness gate; source=integration/github-only-production-bridge
