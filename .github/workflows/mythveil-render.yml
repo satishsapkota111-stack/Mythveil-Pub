@@ -111,6 +111,7 @@ jobs:
         run: |
           python --version
           python -m compileall -q engine tools
+          python -m unittest engine.tests.test_github_production_bridge -v
           python -m unittest engine.tests.test_external_renderer_contract engine.tests.test_content_profiles engine.tests.test_stickstage_adapter engine.tests.test_stickmen_routing engine.tests.test_remote_renderer_client engine.tests.test_director_project engine.tests.test_director_b10_renderer engine.tests.test_director_renderer_guard -v
           python -m json.tool engine/config/renderers.json >/dev/null
       - name: Run full Mythveil offline validation suite
@@ -730,3 +731,18 @@ jobs:
 # Validation rerun marker: unified Jarvis recovery source assertion; source=integration/director-stickstage-unified
 
 # Validation rerun marker: remaining stale Guardian assertion fixed; source=integration/director-stickstage-unified
+
+      - name: Erase disposable hosted workspace after return or failure
+        if: always()
+        shell: bash
+        run: |
+          set +e
+          for path in mythveil request-store output private-verify request.json director-smoke-output director-no-plan-output stickstage-smoke-output stickstage-cafe-smoke-output stickstage-movement-smoke-output stickstage-prop-smoke-output b10-runtime generic-b10-smoke-projects; do
+            case "$path" in
+              mythveil|request-store|output|private-verify|request.json|director-smoke-output|director-no-plan-output|stickstage-smoke-output|stickstage-cafe-smoke-output|stickstage-movement-smoke-output|stickstage-prop-smoke-output|b10-runtime|generic-b10-smoke-projects)
+                rm -rf -- "$GITHUB_WORKSPACE/$path"
+                ;;
+            esac
+          done
+          echo "Temporary private checkout, job assets and render outputs erased from the hosted runner workspace."
+
