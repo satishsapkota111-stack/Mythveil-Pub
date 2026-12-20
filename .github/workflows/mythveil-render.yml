@@ -415,20 +415,20 @@ jobs:
             {'speaker':speaker,'line':line,'expression':expressions[i],'actions':actions[i]}
             for i,(speaker,line) in enumerate(lines)
           ]
-          words=sum(len(re.findall(r"\\b[\\w’'-]+\\b",line)) for _,line in lines)
+          words=sum(len(re.findall(r"\b[\w’'-]+\b",line)) for _,line in lines)
           if not 225 <= words <= 450:
               raise SystemExit(f'Full-length test dialogue must be 225–450 words; got {words}.')
-          pathlib.Path('stickstage-full-length-request.json').write_text(json.dumps(request,ensure_ascii=False,indent=2)+'\\n')
+          pathlib.Path('stickstage-full-length-request.json').write_text(json.dumps(request,ensure_ascii=False,indent=2)+'\n')
           print(f'Prepared independent full-length StickStage test with {words} spoken words.')
           PY
-          python mythveil/tools/remote_render_worker.py \\
-            --engine stickstage \\
-            --request stickstage-full-length-request.json \\
-            --workspace "$GITHUB_WORKSPACE" \\
+          python mythveil/tools/remote_render_worker.py \
+            --engine stickstage \
+            --request stickstage-full-length-request.json \
+            --workspace "$GITHUB_WORKSPACE" \
             --output "$GITHUB_WORKSPACE/stickstage-full-length-output"
-          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,avg_frame_rate \\
+          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,avg_frame_rate \
             -show_entries format=duration -of json stickstage-full-length-output/stickstage_full_length_smoke.mp4 > stickstage-full-length-output/ffprobe.json
-          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,avg_frame_rate \\
+          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,avg_frame_rate \
             -show_entries format=duration -of json stickstage-full-length-output/stickstage_full_length_smoke_telegram.mp4 > stickstage-full-length-output/telegram-ffprobe.json
           python - <<'PY'
           import json, pathlib
