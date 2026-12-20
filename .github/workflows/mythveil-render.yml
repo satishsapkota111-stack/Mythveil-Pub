@@ -33,7 +33,7 @@ on:
         description: Renderer lane
         required: true
         type: choice
-        options: [validate, stickstage, director]
+        options: [validate, queue, stickstage, director]
       job_id:
         description: Mythveil job ID (use validation for validation-only runs)
         required: true
