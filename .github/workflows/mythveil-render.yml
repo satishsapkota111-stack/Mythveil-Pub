@@ -876,3 +876,5 @@ jobs:
 # Revalidate special explainer stage migration to Director-authored action plans; source=integration/github-only-production-bridge
 
 # Revalidate StickStage production duration contract; source=integration/github-only-production-bridge
+
+# Revalidate the device agent's Jarvis-only offline test contract; source=integration/github-only-production-bridge
