@@ -728,3 +728,5 @@ jobs:
 # Validation rerun marker: Jarvis package import fix; source=integration/director-stickstage-unified
 
 # Validation rerun marker: unified Jarvis recovery source assertion; source=integration/director-stickstage-unified
+
+# Validation rerun marker: remaining stale Guardian assertion fixed; source=integration/director-stickstage-unified
