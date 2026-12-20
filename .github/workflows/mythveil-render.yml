@@ -25,6 +25,8 @@ on:
     paths:
       - '.github/workflows/mythveil-render.yml'
       - '.dispatch/**'
+  schedule:
+    - cron: "*/10 * * * *"
   workflow_dispatch:
     inputs:
       engine:
@@ -52,7 +54,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: mythveil-render-${{ inputs.job_id || github.event.head_commit.message || github.run_id }}
+  group: ${{ github.event_name == 'schedule' && 'mythveil-render-private-queue' || format('mythveil-render-{0}', inputs.job_id || github.event.head_commit.message || github.run_id) }}
   cancel-in-progress: false
 
 jobs:
@@ -71,16 +73,8 @@ jobs:
         run: test -n "$PRIVATE_TOKEN" || { echo 'MYTHVEIL_PRIVATE_TOKEN secret is required for private checkout and private delivery.'; exit 1; }
       - name: Checkout temporary public worker repository
         uses: actions/checkout@v4
-      - name: Checkout private Mythveil source
-        uses: actions/checkout@v4
-        with:
-          repository: satishsapkota111-stack/Mythveil
-          ref: ${{ env.RENDER_SOURCE_REF || 'bridge-prep' }}
-          token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
-          path: mythveil
-          persist-credentials: true
-      - name: Checkout private render request
-        if: env.RENDER_ENGINE == 'stickstage' || env.RENDER_ENGINE == 'director'
+      - name: Checkout private render request queue
+        if: github.event_name == 'schedule' || env.RENDER_ENGINE == 'stickstage' || env.RENDER_ENGINE == 'director'
         uses: actions/checkout@v4
         with:
           repository: satishsapkota111-stack/Mythveil
@@ -88,6 +82,44 @@ jobs:
           token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
           path: request-store
           persist-credentials: false
+      - name: Select one pending private production job
+        if: github.event_name == 'schedule'
+        working-directory: request-store
+        run: |
+          python - <<'PY'
+          import json, pathlib, re
+          queue=pathlib.Path('render-queue/requests')
+          pending=[]
+          if queue.is_dir():
+              for path in sorted(queue.glob('*.json')):
+                  try:
+                      data=json.loads(path.read_text(encoding='utf-8'))
+                  except (OSError, ValueError):
+                      continue
+                  job=str(data.get('job_id') or path.stem)
+                  engine=str(data.get('engine') or '')
+                  if path.stem == job and re.fullmatch(r'[A-Za-z0-9_-]{3,64}',job) and engine in {'director','stickstage'}:
+                      pending.append((path.name,job,engine))
+          if pending:
+              _,job,engine=pending[0]
+              with open('$GITHUB_ENV','a',encoding='utf-8') as env:
+                  env.write('RENDER_JOB_ID='+job+'\\n')
+                  env.write('RENDER_ENGINE='+engine+'\\n')
+              print('Selected private queued job:',job,engine)
+          else:
+              with open('$GITHUB_ENV','a',encoding='utf-8') as env:
+                  env.write('RENDER_ENGINE=idle\\n')
+              print('Private queue empty; no production work to run.')
+          PY
+      - name: Checkout private Mythveil source
+        if: env.RENDER_ENGINE != 'idle'
+        uses: actions/checkout@v4
+        with:
+          repository: satishsapkota111-stack/Mythveil
+          ref: ${{ github.event_name == 'schedule' && 'integration/github-only-production-bridge' || env.RENDER_SOURCE_REF || 'bridge-prep' }}
+          token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+          path: mythveil
+          persist-credentials: true
       - name: Set up Python for complete private source validation
         uses: actions/setup-python@v5
         with:
