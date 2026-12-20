@@ -87,32 +87,36 @@ jobs:
         working-directory: request-store
         run: |
           python - <<'PY'
-          import json, pathlib, re
-          queue=pathlib.Path('render-queue/requests')
-          pending=[]
+          import json, os, pathlib, re
+          queue = pathlib.Path('render-queue/requests')
+          pending = []
           if queue.is_dir():
               for path in sorted(queue.glob('*.json')):
                   try:
-                      data=json.loads(path.read_text(encoding='utf-8'))
+                      data = json.loads(path.read_text(encoding='utf-8'))
                   except (OSError, ValueError):
                       continue
-                  job=str(data.get('job_id') or path.stem)
-                  engine=str(data.get('engine') or '')
-                  queue_meta=data.get('queue') if isinstance(data.get('queue'),dict) else {}
-                  if (path.stem == job and re.fullmatch(r'[A-Za-z0-9_-]{3,64}',job)
-                      and engine in {'director','stickstage'} and queue_meta.get('schema_version') == 1
-                      and queue_meta.get('status') == 'ready'):
-                      pending.append((path.name,job,engine))
-          if pending:
-              _,job,engine=pending[0]
-              with open(__import__('os').environ['GITHUB_ENV'],'a',encoding='utf-8') as env:
-                  env.write('RENDER_JOB_ID='+job+'\\n')
-                  env.write('RENDER_ENGINE='+engine+'\\n')
-              print('Selected private queued job:',job,engine)
-          else:
-              with open('$GITHUB_ENV','a',encoding='utf-8') as env:
+                  job = str(data.get('job_id') or path.stem)
+                  engine = str(data.get('engine') or '')
+                  meta = data.get('queue') if isinstance(data.get('queue'), dict) else {}
+                  if (path.stem == job
+                      and re.fullmatch(r'[A-Za-z0-9_-]{3,64}', job)
+                      and engine in {'director', 'stickstage'}
+                      and meta.get('schema_version') == 1
+                      and meta.get('status') == 'ready'):
+                      pending.append((path.name, job, engine))
+          env_path = os.environ.get('GITHUB_ENV')
+          if not env_path:
+              raise SystemExit('GITHUB_ENV is missing; refusing queue selection.')
+          with open(env_path, 'a', encoding='utf-8') as env:
+              if pending:
+                  _, job, engine = pending[0]
+                  env.write(f'RENDER_JOB_ID={job}\\n')
+                  env.write(f'RENDER_ENGINE={engine}\\n')
+                  print('Selected private queued job:', job, engine)
+              else:
                   env.write('RENDER_ENGINE=idle\\n')
-              print('Private queue empty; no production work to run.')
+                  print('Private queue empty; no production work selected.')
           PY
       - name: Checkout private Mythveil source
         if: env.RENDER_ENGINE != 'idle'
