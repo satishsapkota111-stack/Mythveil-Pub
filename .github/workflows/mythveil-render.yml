@@ -889,3 +889,5 @@ jobs:
 # Revalidate agent safe-action contract after Jarvis recovery rename; source=integration/github-only-production-bridge
 
 # Revalidate Jarvis agent allowlist after stale action-block assertion removal; source=integration/github-only-production-bridge
+
+# Revalidate StickStage dialogue-led Shorts contract heading; source=integration/github-only-production-bridge
