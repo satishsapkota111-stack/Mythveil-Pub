@@ -870,3 +870,5 @@ jobs:
 # Validate Jarvis-only recovery test suite without the retired Guardian branch snapshot; source=integration/github-only-production-bridge
 
 # Revalidate special Director guard against the new native plan contract; source=integration/github-only-production-bridge
+
+# Revalidate special guide and character-action tests against Director plan contract; source=integration/github-only-production-bridge
