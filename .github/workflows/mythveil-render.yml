@@ -864,3 +864,5 @@ jobs:
 # Revalidate ready-only queue selection and cloud-only request polling; source=integration/github-only-production-bridge
 
 # Revalidate Jarvis admin owner-resume handler contract; source=integration/github-only-production-bridge
+
+# Revalidate the merged Jarvis owner interface and private-first queue; source=integration/github-only-production-bridge
