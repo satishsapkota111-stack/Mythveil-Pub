@@ -1,0 +1,12 @@
+{
+  "purpose": "one_time_full_length_stickstage_renderer_verification_with_explicit_final_reaction_closeup",
+  "private_source_repository": "satishsapkota111-stack/Mythveil",
+  "private_source_ref": "bridge-prep",
+  "private_request_ref": "render-queue",
+  "private_request_id": "stickstage_media_smoke_20261218",
+  "engine": "stickstage",
+  "production_routing": "unchanged",
+  "public_release": "disabled",
+  "retry_policy": "bounded retry for explicit Hugging Face 429 only",
+  "final_reaction_fix": "explicit 1.5-second silent beat with Nova close-up; avoids auto-generated reaction"
+}
