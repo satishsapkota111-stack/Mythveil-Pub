@@ -74,7 +74,7 @@ jobs:
       - name: Checkout temporary public worker repository
         uses: actions/checkout@v4
       - name: Checkout private render request queue
-        if: github.event_name == 'schedule' || env.RENDER_ENGINE == 'stickstage' || env.RENDER_ENGINE == 'director'
+        if: github.event_name == 'schedule' || inputs.engine == 'queue' || env.RENDER_ENGINE == 'stickstage' || env.RENDER_ENGINE == 'director'
         uses: actions/checkout@v4
         with:
           repository: satishsapkota111-stack/Mythveil
@@ -83,7 +83,7 @@ jobs:
           path: request-store
           persist-credentials: false
       - name: Select one pending private production job
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || inputs.engine == 'queue'
         working-directory: request-store
         run: |
           python - <<'PY'
