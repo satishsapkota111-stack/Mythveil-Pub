@@ -884,3 +884,5 @@ jobs:
 # Revalidate canonical internal An mode identifier and paused special renderer gate; source=integration/github-only-production-bridge
 
 # Revalidate Jarvis-only incident recovery names and tests; source=integration/github-only-production-bridge
+
+# Revalidate agent safe-action contract after Jarvis recovery rename; source=integration/github-only-production-bridge
