@@ -862,3 +862,5 @@ jobs:
 # Revalidate unified What If Director plan and no-device-dispatch queue client; source=integration/github-only-production-bridge
 
 # Revalidate ready-only queue selection and cloud-only request polling; source=integration/github-only-production-bridge
+
+# Revalidate Jarvis admin owner-resume handler contract; source=integration/github-only-production-bridge
