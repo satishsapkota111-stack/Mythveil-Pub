@@ -121,12 +121,15 @@ jobs:
           path: mythveil
           persist-credentials: true
       - name: Set up Python for complete private source validation
+        if: env.RENDER_ENGINE != 'idle'
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Install offline validation dependency
+        if: env.RENDER_ENGINE != 'idle'
         run: python -m pip install --disable-pip-version-check Pillow numpy
       - name: Ensure media tools are available for smoke tests
+        if: env.RENDER_ENGINE != 'idle'
         run: |
           if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v espeak-ng >/dev/null 2>&1; then
             sudo apt-get install -y --no-install-recommends ffmpeg espeak-ng libass9 fonts-dejavu-core
