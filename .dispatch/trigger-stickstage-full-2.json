@@ -1,0 +1,10 @@
+{
+  "purpose": "one_time_full_length_stickstage_renderer_verification",
+  "private_source_repository": "satishsapkota111-stack/Mythveil",
+  "private_source_ref": "bridge-prep",
+  "private_request_ref": "render-queue",
+  "private_request_id": "stickstage_media_smoke_20261218",
+  "engine": "stickstage",
+  "production_routing": "unchanged",
+  "public_release": "disabled"
+}
