@@ -595,7 +595,7 @@ jobs:
           ENGINE: ${{ env.RENDER_ENGINE }}
         run: |
           python - <<'PY'
-          import json, os, pathlib, sys
+          import json, os, pathlib, subprocess, sys
           sys.path.insert(0, str(pathlib.Path('mythveil')/'engine'))
           from pipeline.github_production_bridge import build_manifest, package_job
           job=os.environ['JOB_ID']
@@ -610,8 +610,9 @@ jobs:
                   raise SystemExit('Malformed private asset reference: '+str(key))
               paths.append(str(ref['path']))
               expected[str(ref['path'])]=(str(ref['sha256']),int(ref.get('bytes',-1)))
+          source_commit=subprocess.check_output(['git','-C','mythveil','rev-parse','HEAD'],text=True).strip()
           manifest=build_manifest('request-store',job,paths,
-                                  source_ref=os.environ.get('RENDER_SOURCE_REF','integration/github-only-production-bridge'),
+                                  source_ref=source_commit,
                                   pipeline_stage='render',renderer=os.environ['ENGINE'])
           entries={item['path']:item for item in manifest['inputs']}
           for path,(digest,size) in expected.items():
