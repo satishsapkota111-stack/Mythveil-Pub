@@ -585,6 +585,43 @@ jobs:
           request_path.write_text(json.dumps(request,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
           print('Private Director narration, measured timing and word-level captions prepared and checksummed.')
           PY
+      - name: Build checksummed private job handoff package
+        if: env.RENDER_ENGINE == 'stickstage' || env.RENDER_ENGINE == 'director'
+        env:
+          JOB_ID: ${{ env.RENDER_JOB_ID }}
+          ENGINE: ${{ env.RENDER_ENGINE }}
+        run: |
+          python - <<'PY'
+          import json, os, pathlib, sys
+          sys.path.insert(0, str(pathlib.Path('mythveil')/'engine'))
+          from pipeline.github_production_bridge import build_manifest, package_job
+          job=os.environ['JOB_ID']
+          request=json.loads(pathlib.Path('request.json').read_text(encoding='utf-8'))
+          private_request=pathlib.Path('request-store')/'render-queue'/'requests'/(job+'.json')
+          private_request.parent.mkdir(parents=True,exist_ok=True)
+          private_request.write_text(json.dumps(request,ensure_ascii=False,indent=2)+'\\n',encoding='utf-8')
+          paths=[private_request.relative_to('request-store').as_posix()]
+          expected={}
+          for key,ref in (request.get('assets') or {}).items():
+              if not isinstance(ref,dict) or not ref.get('path') or not ref.get('sha256'):
+                  raise SystemExit('Malformed private asset reference: '+str(key))
+              paths.append(str(ref['path']))
+              expected[str(ref['path'])]=(str(ref['sha256']),int(ref.get('bytes',-1)))
+          manifest=build_manifest('request-store',job,paths,
+                                  source_ref=os.environ.get('RENDER_SOURCE_REF','integration/github-only-production-bridge'),
+                                  pipeline_stage='render',renderer=os.environ['ENGINE'])
+          entries={item['path']:item for item in manifest['inputs']}
+          for path,(digest,size) in expected.items():
+              item=entries.get(path)
+              if not item or item['sha256'] != digest or item['bytes'] != size:
+                  raise SystemExit('Private asset checksum or byte count mismatch: '+path)
+          receipt=package_job('request-store',manifest,
+                              pathlib.Path(os.environ['RUNNER_TEMP'])/(job+'-private-inputs.tar.gz'))
+          pathlib.Path(os.environ['RUNNER_TEMP'],job+'-private-input-handoff.json').write_text(
+              json.dumps({'manifest':manifest,'bundle':receipt},ensure_ascii=False,indent=2)+'\\n',
+              encoding='utf-8')
+          print(json.dumps({'job_id':job,'input_count':len(paths),'bundle_sha256':receipt['sha256']}))
+          PY
       - name: Render on hosted runner
         if: env.RENDER_ENGINE == 'stickstage' || env.RENDER_ENGINE == 'director'
         run: |
@@ -613,6 +650,34 @@ jobs:
               assert video and video.get('codec_name')=='h264', (file,streams)
               assert video.get('width',0)*16 == video.get('height',0)*9, (file,video)
               assert audio and audio.get('codec_name')=='aac', (file,streams)
+          PY
+      - name: Verify returned production package and checksums
+        if: env.RENDER_ENGINE == 'stickstage' || env.RENDER_ENGINE == 'director'
+        env:
+          JOB_ID: ${{ env.RENDER_JOB_ID }}
+        run: |
+          mkdir -p output
+          cp "$RUNNER_TEMP/${JOB_ID}-private-input-handoff.json" output/private-input-handoff.json
+          python - <<'PY'
+          import hashlib, json, os, pathlib, sys
+          root=pathlib.Path('output')
+          job=os.environ['JOB_ID']
+          bundle='stickstage-source-project.zip' if os.environ['RENDER_ENGINE']=='stickstage' else 'director-b10-source-project.zip'
+          names=[job+'.mp4',job+'_telegram.mp4',bundle,'contact-sheet.png','render-report.json','ffprobe.json','telegram-ffprobe.json','private-input-handoff.json']
+          outputs=[]
+          for name in names:
+              path=root/name
+              if not path.is_file() or path.is_symlink():
+                  raise SystemExit('Required hosted output missing or unsafe: '+name)
+              outputs.append({'path':name,'bytes':path.stat().st_size,
+                              'sha256':hashlib.sha256(path.read_bytes()).hexdigest()})
+          report={'status':'success','job_id':job,'outputs':outputs}
+          report_path=root/'bridge-return-manifest.json'
+          report_path.write_text(json.dumps(report,indent=2)+'\\n',encoding='utf-8')
+          sys.path.insert(0,str(pathlib.Path('mythveil')/'engine'))
+          from pipeline.github_production_bridge import verify_returned_outputs
+          receipt=verify_returned_outputs(root,report_path)
+          print(json.dumps(receipt,indent=2))
           PY
       - name: Save private review keyframes for human quality inspection
         if: env.RENDER_ENGINE == 'stickstage' || env.RENDER_ENGINE == 'director'
@@ -664,7 +729,7 @@ jobs:
           python - <<'PY'
           import hashlib, os, pathlib
           bundle_name=os.environ['SOURCE_BUNDLE_NAME']
-          names=('${{ env.RENDER_JOB_ID }}.mp4','${{ env.RENDER_JOB_ID }}_telegram.mp4',bundle_name,'contact-sheet.png','render-report.json','ffprobe.json','telegram-ffprobe.json')
+          names=('${{ env.RENDER_JOB_ID }}.mp4','${{ env.RENDER_JOB_ID }}_telegram.mp4',bundle_name,'contact-sheet.png','render-report.json','ffprobe.json','telegram-ffprobe.json','private-input-handoff.json','bridge-return-manifest.json')
           for name in names:
               a=pathlib.Path('output')/name
               b=pathlib.Path('private-verify')/name
@@ -685,7 +750,7 @@ jobs:
           import datetime, hashlib, json, os, pathlib, subprocess
           job=os.environ['JOB_ID']
           bundle_name=os.environ['SOURCE_BUNDLE_NAME']
-          names=(job+'.mp4',job+'_telegram.mp4',bundle_name,'contact-sheet.png','render-report.json','ffprobe.json','telegram-ffprobe.json')
+          names=(job+'.mp4',job+'_telegram.mp4',bundle_name,'contact-sheet.png','render-report.json','ffprobe.json','telegram-ffprobe.json','private-input-handoff.json','bridge-return-manifest.json')
           manifest={}
           for name in names:
               item=pathlib.Path('private-verify')/name
