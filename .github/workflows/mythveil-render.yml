@@ -880,3 +880,5 @@ jobs:
 # Revalidate the device agent's Jarvis-only offline test contract; source=integration/github-only-production-bridge
 
 # Revalidate fail-closed special Director readiness gate; source=integration/github-only-production-bridge
+
+# Revalidate canonical internal An mode identifier and paused special renderer gate; source=integration/github-only-production-bridge
