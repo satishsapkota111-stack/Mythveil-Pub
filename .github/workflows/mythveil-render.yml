@@ -380,6 +380,81 @@ jobs:
           assert pathlib.Path(root/'stickstage_prop_smoke.mp4').is_file()
           print('Pinned upstream prop catalog, hold/release lifecycle, native QA and MP4 verified.')
           PY
+      - name: Full-length production-shaped StickStage render
+        if: github.event_name == 'push' && env.RENDER_ENGINE == 'validate'
+        run: |
+          python - <<'PY'
+          import json, pathlib, re
+          request=json.loads(pathlib.Path('mythveil/tools/stickstage_smoke_request.json').read_text())
+          request['job_id']='stickstage_full_length_smoke'
+          request['script']['title']='The Office Clock'
+          request['script']['premise']='Two coworkers discover the office clock is wrong before an important presentation, then work together to correct the time.'
+          request['script']['set']='office-1'
+          lines=[
+            ('nova','Pip, the presentation starts in ten minutes, but the office clock says we have twenty. The conference room display disagrees, and the client is already waiting downstairs.'),
+            ('pip','I changed the wall clock yesterday while checking the microwave. I thought they were synchronized, but the network time on my laptop is different. We need one reliable source before changing anything else.'),
+            ('nova','Please check the official time server while I compare the meeting room display with the schedule. We cannot keep guessing, because the client has already rearranged the afternoon to meet us.'),
+            ('pip','The laptop matches the official server, so the wall clock is the one that drifted. I can reset it now, but first I will write down the correct time and check it twice.'),
+            ('nova','Good idea. I will update the conference room display and tell the team that the presentation is still on schedule. Nobody should change another clock until we finish checking the source.'),
+            ('pip','Both displays match now, and the meeting room calendar has refreshed. The microwave was never connected to the office network, so I will leave its clock alone from now on.'),
+            ('nova','The client is coming upstairs, and we have the presentation ready. A small mistake nearly made us late, but checking the source instead of guessing gave us enough time to fix it.'),
+            ('pip','Next time I will verify the official time before touching any settings. The clocks agree, the team is ready, and the client can start on time. That is a much better ending.')
+          ]
+          expressions=['worried','confused','thinking','surprised','proud','happy','relieved','smug']
+          actions=[
+            [{'who':'nova','do':'look','to':'pip','at':{'ms':0}},{'who':'pip','do':'turn','at':{'ms':500}}],
+            [{'who':'pip','do':'pose','pose':'shrug','at':{'ms':0}}],
+            [{'who':'nova','do':'walkTo','mark':'center','at':{'ms':0}}],
+            [{'who':'pip','do':'nod','at':{'ms':0}}],
+            [{'who':'nova','do':'turn','at':{'ms':0}},{'who':'pip','do':'look','to':'nova','at':{'ms':400}}],
+            [{'who':'pip','do':'hop','at':{'ms':0}}],
+            [{'who':'nova','do':'pose','pose':'hands_on_hips','at':{'ms':0}}],
+            [{'who':'pip','do':'highFive','with':'nova','at':{'ms':0}}]
+          ]
+          request['script']['beats']=[
+            {'speaker':speaker,'line':line,'expression':expressions[i],'actions':actions[i]}
+            for i,(speaker,line) in enumerate(lines)
+          ]
+          words=sum(len(re.findall(r"\\b[\\w’'-]+\\b",line)) for _,line in lines)
+          if not 225 <= words <= 450:
+              raise SystemExit(f'Full-length test dialogue must be 225–450 words; got {words}.')
+          pathlib.Path('stickstage-full-length-request.json').write_text(json.dumps(request,ensure_ascii=False,indent=2)+'\\n')
+          print(f'Prepared independent full-length StickStage test with {words} spoken words.')
+          PY
+          python mythveil/tools/remote_render_worker.py \\
+            --engine stickstage \\
+            --request stickstage-full-length-request.json \\
+            --workspace "$GITHUB_WORKSPACE" \\
+            --output "$GITHUB_WORKSPACE/stickstage-full-length-output"
+          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,avg_frame_rate \\
+            -show_entries format=duration -of json stickstage-full-length-output/stickstage_full_length_smoke.mp4 > stickstage-full-length-output/ffprobe.json
+          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height,avg_frame_rate \\
+            -show_entries format=duration -of json stickstage-full-length-output/stickstage_full_length_smoke_telegram.mp4 > stickstage-full-length-output/telegram-ffprobe.json
+          python - <<'PY'
+          import json, pathlib
+          root=pathlib.Path('stickstage-full-length-output')
+          for name in ('ffprobe.json','telegram-ffprobe.json'):
+              data=json.loads((root/name).read_text())
+              streams=data.get('streams',[])
+              video=next((x for x in streams if x.get('codec_type')=='video'),None)
+              audio=next((x for x in streams if x.get('codec_type')=='audio'),None)
+              duration=float((data.get('format') or {}).get('duration') or 0)
+              fps=video.get('avg_frame_rate','0/1').split('/')
+              rate=float(fps[0])/max(float(fps[1]),0.000001)
+              assert video and video.get('codec_name')=='h264'
+              assert video.get('width')==1080 and video.get('height')==1920
+              assert audio and audio.get('codec_name')=='aac'
+              assert rate >= 30, (name,rate)
+              assert 90 <= duration <= 180, (name,duration)
+          telegram=root/'stickstage_full_length_smoke_telegram.mp4'
+          assert telegram.stat().st_size <= 48000000
+          assert (root/'contact-sheet.png').is_file()
+          assert (root/'stickstage-source-project.zip').is_file()
+          report=json.loads((root/'render-report.json').read_text())
+          assert report.get('native_report',{}).get('validate',{}).get('ok') is True
+          assert report.get('native_report',{}).get('check',{}).get('ok') is True
+          print('PASS: full-length StickStage story rendered; 90–180s, 1080x1920, >=30fps, H.264/AAC, Telegram size and native QA verified.')
+          PY
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
