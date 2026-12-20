@@ -1,0 +1,7 @@
+{
+  "engine": "stickstage",
+  "job_id": "stickstage_media_smoke_20261218",
+  "source_ref": "bridge-prep",
+  "request_ref": "render-queue",
+  "reason": "Retry after final beat reaction and explicit close framing adjustment."
+}
