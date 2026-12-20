@@ -98,7 +98,10 @@ jobs:
                       continue
                   job=str(data.get('job_id') or path.stem)
                   engine=str(data.get('engine') or '')
-                  if path.stem == job and re.fullmatch(r'[A-Za-z0-9_-]{3,64}',job) and engine in {'director','stickstage'}:
+                  queue_meta=data.get('queue') if isinstance(data.get('queue'),dict) else {}
+                  if (path.stem == job and re.fullmatch(r'[A-Za-z0-9_-]{3,64}',job)
+                      and engine in {'director','stickstage'} and queue_meta.get('schema_version') == 1
+                      and queue_meta.get('status') == 'ready'):
                       pending.append((path.name,job,engine))
           if pending:
               _,job,engine=pending[0]
