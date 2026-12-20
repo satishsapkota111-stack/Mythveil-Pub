@@ -63,7 +63,7 @@ jobs:
     env:
       RENDER_ENGINE: ${{ inputs.engine || (contains(github.event.head_commit.message, 'engine=stickstage') && 'stickstage') || (contains(github.event.head_commit.message, 'engine=director') && 'director') || 'validate' }}
       RENDER_JOB_ID: ${{ inputs.job_id || (contains(github.event.head_commit.message, 'job=gallery_stickstage_01') && 'gallery_stickstage_01') || (contains(github.event.head_commit.message, 'job=gallery_director_01') && 'gallery_director_01') || (contains(github.event.head_commit.message, 'job=shared_umbrella_stickstage_02') && 'shared_umbrella_stickstage_02') || (contains(github.event.head_commit.message, 'job=shared_umbrella_director_b10_01') && 'shared_umbrella_director_b10_01') || (contains(github.event.head_commit.message, 'job=shared_umbrella_director_b10_02') && 'shared_umbrella_director_b10_02') || (contains(github.event.head_commit.message, 'job=generic_last_train_b10_01') && 'generic_last_train_b10_01') || (contains(github.event.head_commit.message, 'job=director_media_smoke_20261218') && 'director_media_smoke_20261218') || (contains(github.event.head_commit.message, 'job=stickstage_media_smoke_20261218') && 'stickstage_media_smoke_20261218') || 'validation' }}
-      RENDER_SOURCE_REF: ${{ inputs.source_ref || (contains(github.event.head_commit.message, 'source=integration/director-stickstage-unified') && 'integration/director-stickstage-unified') || (contains(github.event.head_commit.message, 'source=director-native-b10-production') && 'director-native-b10-production') || 'bridge-prep' }}
+      RENDER_SOURCE_REF: ${{ inputs.source_ref || (contains(github.event.head_commit.message, 'source=integration/github-only-production-bridge') && 'integration/github-only-production-bridge') || (contains(github.event.head_commit.message, 'source=integration/director-stickstage-unified') && 'integration/director-stickstage-unified') || (contains(github.event.head_commit.message, 'source=director-native-b10-production') && 'director-native-b10-production') || 'bridge-prep' }}
       RENDER_REQUEST_REF: ${{ inputs.request_ref || 'render-queue' }}
     timeout-minutes: 60
     steps:
@@ -102,7 +102,7 @@ jobs:
                       pending.append((path.name,job,engine))
           if pending:
               _,job,engine=pending[0]
-              with open('$GITHUB_ENV','a',encoding='utf-8') as env:
+              with open(__import__('os').environ['GITHUB_ENV'],'a',encoding='utf-8') as env:
                   env.write('RENDER_JOB_ID='+job+'\\n')
                   env.write('RENDER_ENGINE='+engine+'\\n')
               print('Selected private queued job:',job,engine)
@@ -146,7 +146,7 @@ jobs:
         run: |
           python --version
           python -m compileall -q engine tools
-          python -m unittest engine.tests.test_github_production_bridge -v
+          python engine/tests/test_github_production_bridge.py
           python -m unittest engine.tests.test_external_renderer_contract engine.tests.test_content_profiles engine.tests.test_stickstage_adapter engine.tests.test_stickmen_routing engine.tests.test_remote_renderer_client engine.tests.test_director_project engine.tests.test_director_b10_renderer engine.tests.test_director_renderer_guard -v
           python -m json.tool engine/config/renderers.json >/dev/null
       - name: Run full Mythveil offline validation suite
@@ -766,6 +766,7 @@ jobs:
 # Validation rerun marker: unified Jarvis recovery source assertion; source=integration/director-stickstage-unified
 
 # Validation rerun marker: remaining stale Guardian assertion fixed; source=integration/director-stickstage-unified
+# Validate the private-first production handoff contract; source=integration/github-only-production-bridge
 
       - name: Erase disposable hosted workspace after return or failure
         if: always()
@@ -775,7 +776,7 @@ jobs:
           for path in mythveil request-store output private-verify request.json director-smoke-output director-no-plan-output stickstage-smoke-output stickstage-cafe-smoke-output stickstage-movement-smoke-output stickstage-prop-smoke-output b10-runtime generic-b10-smoke-projects; do
             case "$path" in
               mythveil|request-store|output|private-verify|request.json|director-smoke-output|director-no-plan-output|stickstage-smoke-output|stickstage-cafe-smoke-output|stickstage-movement-smoke-output|stickstage-prop-smoke-output|b10-runtime|generic-b10-smoke-projects)
-                rm -rf -- "$GITHUB_WORKSPACE/$path"
+                rm -rf -- "${GITHUB_WORKSPACE:?}/${path:?}"
                 ;;
             esac
           done
