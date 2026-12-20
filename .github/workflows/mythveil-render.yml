@@ -882,3 +882,5 @@ jobs:
 # Revalidate fail-closed special Director readiness gate; source=integration/github-only-production-bridge
 
 # Revalidate canonical internal An mode identifier and paused special renderer gate; source=integration/github-only-production-bridge
+
+# Revalidate Jarvis-only incident recovery names and tests; source=integration/github-only-production-bridge
