@@ -847,3 +847,5 @@ jobs:
           done
           echo "Temporary private checkout, job assets and render outputs erased from the hosted runner workspace."
 
+
+# Revalidate after Jarvis evidence alias fix; source=integration/github-only-production-bridge
