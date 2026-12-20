@@ -893,3 +893,5 @@ jobs:
 # Revalidate StickStage dialogue-led Shorts contract heading; source=integration/github-only-production-bridge
 
 # Revalidate StickStage hosted queue renderer call contract; source=integration/github-only-production-bridge
+
+# Revalidate special Director native-project handoff contract; source=integration/github-only-production-bridge
