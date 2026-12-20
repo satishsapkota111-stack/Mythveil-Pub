@@ -897,3 +897,5 @@ jobs:
 # Revalidate special Director native-project handoff contract; source=integration/github-only-production-bridge
 
 # Revalidate StickStage output metadata assertion; source=integration/github-only-production-bridge
+
+# Revalidate updated StickStage Shorts contract heading everywhere; source=integration/github-only-production-bridge
