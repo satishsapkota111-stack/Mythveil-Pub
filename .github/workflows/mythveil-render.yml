@@ -54,7 +54,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.event_name == 'schedule' && 'mythveil-render-private-queue' || format('mythveil-render-{0}', inputs.job_id || github.event.head_commit.message || github.run_id) }}
+  group: ${{ (github.event_name == 'schedule' || inputs.engine == 'queue') && 'mythveil-render-private-queue' || format('mythveil-render-{0}', inputs.job_id || github.event.head_commit.message || github.run_id) }}
   cancel-in-progress: false
 
 jobs:
