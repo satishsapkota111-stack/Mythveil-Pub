@@ -860,3 +860,5 @@ jobs:
 # Revalidate scheduled queue handoff and low-device polling client; source=integration/github-only-production-bridge
 
 # Revalidate unified What If Director plan and no-device-dispatch queue client; source=integration/github-only-production-bridge
+
+# Revalidate ready-only queue selection and cloud-only request polling; source=integration/github-only-production-bridge
