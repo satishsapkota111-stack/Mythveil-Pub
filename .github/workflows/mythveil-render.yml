@@ -726,3 +726,5 @@ jobs:
 
 # Validate the fully integrated candidate after dependency-chain squash merges (2026-12-18)
 # Validation rerun marker: Jarvis package import fix; source=integration/director-stickstage-unified
+
+# Validation rerun marker: unified Jarvis recovery source assertion; source=integration/director-stickstage-unified
