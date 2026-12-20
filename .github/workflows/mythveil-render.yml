@@ -26,7 +26,7 @@ on:
       - '.github/workflows/mythveil-render.yml'
       - '.dispatch/**'
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
     inputs:
       engine:
@@ -853,3 +853,5 @@ jobs:
 # Revalidate the unified Jarvis incident-replacement import; source=integration/github-only-production-bridge
 
 # Revalidate How special workflow after Director-plan contract migration; source=integration/github-only-production-bridge
+
+# Revalidate scheduled queue handoff and low-device polling client; source=integration/github-only-production-bridge
