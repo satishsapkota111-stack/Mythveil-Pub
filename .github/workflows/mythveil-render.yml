@@ -124,7 +124,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: satishsapkota111-stack/Mythveil
-          ref: ${{ github.event_name == 'schedule' && 'integration/github-only-production-bridge' || env.RENDER_SOURCE_REF || 'bridge-prep' }}
+          ref: ${{ env.RENDER_SOURCE_REF || 'jarvis-unification-20261221' }}
           token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
           path: mythveil
           persist-credentials: true
