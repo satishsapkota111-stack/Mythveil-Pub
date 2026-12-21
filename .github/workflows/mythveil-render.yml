@@ -42,7 +42,7 @@ on:
       source_ref:
         description: Private Mythveil source branch or commit
         required: true
-        default: integration/github-only-production-bridge
+        default: jarvis-unification-20261221
         type: string
       request_ref:
         description: Private Mythveil branch holding the one-time render request
