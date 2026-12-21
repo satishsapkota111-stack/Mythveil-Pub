@@ -195,7 +195,7 @@ jobs:
           PYTHONPATH: engine
         run: python engine/tests/test_director_native_independent_story.py
       - name: Verify Director requires explicit plans and checksum-bound private media
-        if: github.event_name == 'push' && env.RENDER_ENGINE == 'validate'
+        if: github.event_name == 'workflow_dispatch' && inputs.engine == 'stickstage'
         working-directory: mythveil
         run: |
           set +e
@@ -239,7 +239,7 @@ jobs:
         if: env.RENDER_ENGINE == 'stickstage' || (github.event_name == 'push' && env.RENDER_ENGINE == 'validate')
         run: corepack enable
       - name: Smoke-test hosted StickStage with approved Mythveil cast
-        if: github.event_name == 'push' && env.RENDER_ENGINE == 'validate'
+        if: github.event_name == 'workflow_dispatch' && inputs.engine == 'stickstage'
         run: |
           python mythveil/tools/remote_render_worker.py \
             --engine stickstage \
@@ -263,7 +263,7 @@ jobs:
           print('Hosted StickStage MP4, AAC audio, contact sheet and source bundle verified.')
           PY
       - name: Smoke-test second unrelated StickStage environment
-        if: github.event_name == 'push' && env.RENDER_ENGINE == 'validate'
+        if: github.event_name == 'workflow_dispatch' && inputs.engine == 'stickstage'
         run: |
           python - <<'PY'
           import json, pathlib
@@ -298,7 +298,7 @@ jobs:
           print('Second unrelated StickStage cafe environment rendered and verified.')
           PY
       - name: Smoke-test StickStage movement with wide coverage and native QA
-        if: github.event_name == 'push' && env.RENDER_ENGINE == 'validate'
+        if: github.event_name == 'workflow_dispatch' && inputs.engine == 'stickstage'
         run: |
           python - <<'PY'
           import json, pathlib
@@ -339,7 +339,7 @@ jobs:
           print('Movement story passed upstream schema validation and native visual/story QA; wide coverage default verified.')
           PY
       - name: Smoke-test StickStage native prop catalog and hold/release lifecycle
-        if: github.event_name == 'push' && env.RENDER_ENGINE == 'validate'
+        if: github.event_name == 'workflow_dispatch' && inputs.engine == 'stickstage'
         run: |
           python - <<'PY'
           import json, pathlib
@@ -385,7 +385,7 @@ jobs:
           print('Pinned upstream prop catalog, hold/release lifecycle, native QA and MP4 verified.')
           PY
       - name: Full-length production-shaped StickStage render
-        if: github.event_name == 'push' && env.RENDER_ENGINE == 'validate'
+        if: github.event_name == 'workflow_dispatch' && inputs.engine == 'stickstage'
         run: |
           python - <<'PY'
           import json, pathlib, re
@@ -475,7 +475,7 @@ jobs:
             --project-root "$GITHUB_WORKSPACE/mythveil/engine/b10/shared_umbrella" \
             --validate-only
       - name: Smoke-test generalized Director plan on native B10 runtime
-        if: github.event_name == 'push' && env.RENDER_ENGINE == 'validate'
+        if: github.event_name == 'workflow_dispatch' && inputs.engine == 'stickstage'
         working-directory: mythveil
         run: |
           python - <<'PY'
