@@ -1,0 +1,1 @@
+Cancel queued workflow before it starts any smoke preview.
