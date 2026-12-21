@@ -1,0 +1,8 @@
+{
+  "purpose": "Run the first queued Mythveil production story on the temporary public runner.",
+  "job_id": "why_attention_pause_20261221",
+  "engine": "stickstage",
+  "source_ref": "jarvis-unification-20261221",
+  "request_ref": "render-queue",
+  "approval_gate": "private_review_only_no_public_release"
+}
