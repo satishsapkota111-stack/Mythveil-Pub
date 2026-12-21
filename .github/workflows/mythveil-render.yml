@@ -411,7 +411,7 @@ jobs:
             [{'who':'pip','do':'nod','at':{'ms':0}}],
             [{'who':'nova','do':'turn','at':{'ms':0}},{'who':'pip','do':'look','to':'nova','at':{'ms':400}}],
             [{'who':'pip','do':'hop','at':{'ms':0}}],
-            [{'who':'nova','do':'pose','pose':'hands_on_hips','at':{'ms':0}}],
+            [{'who':'nova','do':'pose','pose':'hands-on-hips','at':{'ms':0}}],
             [{'who':'pip','do':'highFive','with':'nova','at':{'ms':0}}]
           ]
           request['script']['beats']=[
