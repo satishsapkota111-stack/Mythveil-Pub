@@ -165,6 +165,7 @@ jobs:
           python tests/test_pipeline_test_harness.py
           git fetch --no-tags origin bridge-prep
           python -m py_compile multibot/jarvis_runtime.py multibot/jarvis_telegram_host.py multibot/jarvis_service.py admin/legacy_admin/admin_bot.py creator/bot.py
+          bash -n tools/install_jarvis_runtime_service.sh tools/services/mythveil-jarvis/run tools/services/mythveil-jarvis/finish
           python -m unittest discover -s tests -p 'test_jarvis_*.py' -v
           python tools/jarvis_tests.py
           python tools/jarvis_recovery_tests.py
