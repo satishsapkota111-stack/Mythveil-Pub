@@ -982,3 +982,5 @@ jobs:
 # Revalidate StickStage output metadata assertion; source=integration/github-only-production-bridge
 
 # Revalidate updated StickStage Shorts contract heading everywhere; source=integration/github-only-production-bridge
+
+# Candidate validation: Jarvis queue dispatch, registry reconciliation and safe restart hardening 2026-12-21.
