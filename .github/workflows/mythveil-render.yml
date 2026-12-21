@@ -1,4 +1,5 @@
 name: Mythveil hosted renderer
+# Candidate validation refresh: Jarvis durable Telegram dispatch and update-idempotency.
 # Hosted smoke source is the current Director/StickStage integration PR head; production routing stays disabled.
 # The offline suite asserts Director provider snapshots for all special workflows.
 # Validate current candidate commit via billing-independent public runner.
