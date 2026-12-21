@@ -401,7 +401,7 @@ jobs:
             ('nova','Good idea. I will update the conference room display and tell the team that the presentation is still on schedule. Nobody should change another clock until we finish checking the source.'),
             ('pip','Both displays match now, and the meeting room calendar has refreshed. The microwave was never connected to the office network, so I will leave its clock alone from now on.'),
             ('nova','The client is coming upstairs, and we have the presentation ready. A small mistake nearly made us late, but checking the source instead of guessing gave us enough time to fix it.'),
-            ('pip','Next time I will verify the official time before touching any settings. The clocks agree, the team is ready, and the client can start on time. That is a much better ending.')
+            ('pip','Next time I will verify the official time before touching any settings. The clocks agree, the team is ready, and the client can start on time. That is a much better ending. I will also add a short checklist beside the control panel, so everyone knows which source to trust and how to confirm a correction before changing another display.')
           ]
           expressions=['worried','confused','thinking','surprised','proud','happy','relieved','smug']
           actions=[
