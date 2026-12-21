@@ -1,0 +1,7 @@
+{
+  "purpose": "jarvis-recovery-binding-fix-full-validation",
+  "source_repository": "satishsapkota111-stack/Mythveil",
+  "source_ref": "jarvis-unification-20261221",
+  "render_production": false,
+  "media_smoke_tests": false
+}
