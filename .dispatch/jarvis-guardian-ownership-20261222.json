@@ -1,0 +1,8 @@
+{
+  "purpose": "jarvis-recovery-ownership-validation",
+  "source_repository": "satishsapkota111-stack/Mythveil",
+  "source_ref": "jarvis-unification-20261221",
+  "source_commit": "e9c3db916f6d6fd63e60fd80c501d8c0e5cd29db",
+  "render_production": false,
+  "requested_at": "2026-12-22"
+}
