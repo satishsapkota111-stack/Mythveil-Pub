@@ -189,7 +189,7 @@ jobs:
           PYTHONPATH=engine python -m unittest engine.tests.test_stickmen_renderer engine.tests.test_stickmen_routing -v
           python tools/animation_2d_preview.py
       - name: Smoke-test independent native B10 story with measured word captions
-        if: github.event_name == 'push' && env.RENDER_ENGINE == 'validate'
+        if: github.event_name == 'workflow_dispatch' && inputs.engine == 'director'
         working-directory: mythveil
         env:
           PYTHONPATH: engine
