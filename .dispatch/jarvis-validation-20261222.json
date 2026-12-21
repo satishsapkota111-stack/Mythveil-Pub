@@ -1,0 +1,8 @@
+{
+  "purpose": "offline-jarvis-runtime-validation",
+  "source_repository": "satishsapkota111-stack/Mythveil",
+  "source_ref": "jarvis-unification-20261221",
+  "source_commit": "62a56825b49dd2f94328c8b51c98dcade3622446",
+  "render_production": false,
+  "requested_at": "2026-12-22"
+}
