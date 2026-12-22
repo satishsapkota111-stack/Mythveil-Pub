@@ -95,12 +95,14 @@ jobs:
           import json, os, pathlib, re
           queue = pathlib.Path('render-queue/requests')
           pending = []
-          allowed_source_branches = {'bridge-prep'}  # production queue must use the approved source branch; mismatched SHA fixture is branch-allowlisted.
+          blocked = []
+          allowed_source_branches = {'bridge-prep'}
           if queue.is_dir():
               for path in sorted(queue.glob('*.json')):
                   try:
                       data = json.loads(path.read_text(encoding='utf-8'))
                   except (OSError, ValueError):
+                      blocked.append((path.stem, 'invalid JSON manifest'))
                       continue
                   job = str(data.get('job_id') or path.stem)
                   engine = str(data.get('engine') or '')
@@ -112,12 +114,15 @@ jobs:
                       and meta.get('status') == 'ready'):
                       source_branch = str(meta.get('source_branch') or '')
                       if source_branch not in allowed_source_branches:
-                          raise SystemExit('Queued job source branch is not allowlisted; refusing render: ' + job)
+                          blocked.append((job, 'source branch is not allowlisted'))
+                          continue
                       source_commit = str(meta.get('source_commit') or meta.get('source_ref') or '').lower()
                       if not re.fullmatch(r'[0-9a-f]{40}', source_commit):
-                          raise SystemExit('Queued job has no immutable source commit SHA; refusing render: ' + job)
+                          blocked.append((job, 'missing or malformed immutable source commit SHA'))
+                          continue
                       if meta.get('source_ref') and str(meta['source_ref']).lower() != source_commit:
-                          raise SystemExit('Queued job source_ref/source_commit mismatch; refusing render: ' + job)
+                          blocked.append((job, 'source_ref/source_commit mismatch'))
+                          continue
                       pending.append((path.name, job, engine, source_commit))
           env_path = os.environ.get('GITHUB_ENV')
           if not env_path:
@@ -125,14 +130,20 @@ jobs:
           with open(env_path, 'a', encoding='utf-8') as env:
               if pending:
                   _, job, engine, source_commit = pending[0]
-                  env.write(f'RENDER_JOB_ID={job}\n')
-                  env.write(f'RENDER_ENGINE={engine}\n')
-                  env.write(f'RENDER_SOURCE_REF={source_commit}\n')
-                  env.write(f'RENDER_EXPECTED_SOURCE_COMMIT={source_commit}\n')
+                  env.write(f'RENDER_JOB_ID={job}\\n')
+                  env.write(f'RENDER_ENGINE={engine}\\n')
+                  env.write(f'RENDER_SOURCE_REF={source_commit}\\n')
+                  env.write(f'RENDER_EXPECTED_SOURCE_COMMIT={source_commit}\\n')
                   print('Selected private queued job:', job, engine, 'source commit:', source_commit)
               else:
-                  env.write('RENDER_ENGINE=idle\n')
-                  print('Private queue empty; no production work selected.')
+                  env.write('RENDER_ENGINE=idle\\n')
+                  print('No valid private render request selected.')
+          if blocked:
+              print('Blocked legacy/invalid queue requests left unchanged:', len(blocked))
+              for job, reason in blocked[:20]:
+                  print('MANUAL RECONCILIATION REQUIRED:', job, reason)
+              if len(blocked) > 20:
+                  print('Additional blocked requests omitted from log:', len(blocked) - 20)
           PY
       - name: Checkout private Mythveil source
         if: env.RENDER_ENGINE != 'idle'
