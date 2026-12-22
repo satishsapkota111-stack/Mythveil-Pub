@@ -54,7 +54,7 @@ def test_valid_request_exports_exact_immutable_sha():
             "status": "ready",
             "source_ref": sha,
             "source_commit": sha,
-            "source_branch": "integration/github-only-production-bridge",
+            "source_branch": "bridge-prep",
         },
     }])
     for expected in (
@@ -75,7 +75,7 @@ def test_branch_name_or_malformed_sha_is_rejected():
                 "schema_version": 1,
                 "status": "ready",
                 "source_ref": source_ref,
-                "source_branch": "integration/github-only-production-bridge",
+                "source_branch": "bridge-prep",
             },
         }
         try:
