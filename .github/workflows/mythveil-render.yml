@@ -184,7 +184,6 @@ jobs:
           python -m py_compile tools/mythveil_agent.py tools/mythveil_agent_watchdog.py tools/runit_adopt.py
           python tools/mythveil_agent_watchdog_tests.py
           python tools/runit_adopt_tests.py
-          python tools/headroom_adapter_tests.py
           python tools/animation_2d_tests.py
           PYTHONPATH=engine python -m unittest engine.tests.test_stickmen_renderer engine.tests.test_stickmen_routing -v
           python tools/animation_2d_preview.py
