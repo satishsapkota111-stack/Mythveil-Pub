@@ -75,6 +75,7 @@ def test_branch_name_or_malformed_sha_is_rejected():
                 "schema_version": 1,
                 "status": "ready",
                 "source_ref": source_ref,
+                "source_branch": "integration/github-only-production-bridge",
             },
         }
         try:
