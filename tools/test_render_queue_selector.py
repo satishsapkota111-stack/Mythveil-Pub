@@ -54,6 +54,7 @@ def test_valid_request_exports_exact_immutable_sha():
             "status": "ready",
             "source_ref": sha,
             "source_commit": sha,
+            "source_branch": "integration/github-only-production-bridge",
         },
     }])
     for expected in (
@@ -84,6 +85,27 @@ def test_branch_name_or_malformed_sha_is_rejected():
             raise AssertionError("A mutable or malformed source ref was accepted.")
 
 
+def test_unapproved_source_branch_is_rejected():
+    sha = "a" * 40
+    request = {
+        "job_id": "mv_queue_test_04",
+        "engine": "director",
+        "queue": {
+            "schema_version": 1,
+            "status": "ready",
+            "source_ref": sha,
+            "source_commit": sha,
+            "source_branch": "unapproved/branch",
+        },
+    }
+    try:
+        run_selector([request])
+    except SystemExit as exc:
+        assert "not allowlisted" in str(exc)
+    else:
+        raise AssertionError("An unapproved source branch was accepted.")
+
+
 def test_mismatched_source_fields_are_rejected():
     request = {
         "job_id": "mv_queue_test_03",
@@ -111,5 +133,6 @@ if __name__ == "__main__":
     test_valid_request_exports_exact_immutable_sha()
     test_branch_name_or_malformed_sha_is_rejected()
     test_mismatched_source_fields_are_rejected()
+    test_unapproved_source_branch_is_rejected()
     test_empty_queue_is_idle()
     print("PASS: queue selector enforces immutable source commits and fails closed.")
