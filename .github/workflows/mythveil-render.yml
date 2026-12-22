@@ -95,6 +95,7 @@ jobs:
           import json, os, pathlib, re
           queue = pathlib.Path('render-queue/requests')
           pending = []
+          allowed_source_branches = {'integration/github-only-production-bridge', 'integration/director-stickstage-unified', 'director-native-b10-production', 'jarvis-unification-20261221'}
           if queue.is_dir():
               for path in sorted(queue.glob('*.json')):
                   try:
@@ -109,6 +110,9 @@ jobs:
                       and engine in {'director', 'stickstage'}
                       and meta.get('schema_version') == 1
                       and meta.get('status') == 'ready'):
+                      source_branch = str(meta.get('source_branch') or '')
+                      if source_branch not in allowed_source_branches:
+                          raise SystemExit('Queued job source branch is not allowlisted; refusing render: ' + job)
                       source_commit = str(meta.get('source_commit') or meta.get('source_ref') or '').lower()
                       if not re.fullmatch(r'[0-9a-f]{40}', source_commit):
                           raise SystemExit('Queued job has no immutable source commit SHA; refusing render: ' + job)
