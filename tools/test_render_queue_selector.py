@@ -78,7 +78,7 @@ def test_branch_name_or_malformed_sha_is_rejected():
                 "source_branch": "bridge-prep",
             },
         }
-        assert run_selector([request]) == "RENDER_ENGINE=idle\\n"
+        assert run_selector([request]) == "RENDER_ENGINE=idle\n"
 
 
 def test_unapproved_source_branch_is_rejected():
@@ -94,7 +94,7 @@ def test_unapproved_source_branch_is_rejected():
             "source_branch": "unapproved/branch",
         },
     }
-    assert run_selector([request]) == "RENDER_ENGINE=idle\\n"
+    assert run_selector([request]) == "RENDER_ENGINE=idle\n"
 
 
 def test_mismatched_source_fields_are_rejected():
@@ -109,7 +109,7 @@ def test_mismatched_source_fields_are_rejected():
             "source_branch": "bridge-prep",
         },
     }
-    assert run_selector([request]) == "RENDER_ENGINE=idle\\n"
+    assert run_selector([request]) == "RENDER_ENGINE=idle\n"
 
 
 def test_mixed_queue_skips_invalid_but_selects_valid():
