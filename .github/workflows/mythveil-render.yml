@@ -190,7 +190,7 @@ jobs:
           python -m py_compile multibot/jarvis_runtime.py multibot/jarvis_telegram_host.py multibot/jarvis_github_bridge.py multibot/jarvis_service.py admin/legacy_admin/admin_bot.py creator/bot.py tools/mythveil_agent.py
           bash -n tools/install_jarvis_runtime_service.sh tools/services/mythveil-jarvis/run tools/services/mythveil-jarvis/finish
           python tools/jarvis_tests.py
-          python tools/jarvis_recovery_tests.py
+          python tools/jarvis_operations_tests.py
           PYTHONPATH=multibot python tools/supervisor_adoption_tests.py
           python tools/bot_health_tests.py
           python tools/telegram_runtime_tests.py
