@@ -95,7 +95,7 @@ jobs:
           import json, os, pathlib, re
           queue = pathlib.Path('render-queue/requests')
           pending = []
-          allowed_source_branches = {'bridge-prep'}
+          allowed_source_branches = {'bridge-prep'}  # production queue must use the approved source branch
           if queue.is_dir():
               for path in sorted(queue.glob('*.json')):
                   try:
