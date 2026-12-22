@@ -1,7 +1,0 @@
-{
-  "source_ref": "jarvis-only-cutover-20261222",
-  "purpose": "offline-only-validation",
-  "production_render": false,
-  "phone_deployment": false,
-  "attempt": 9
-}
