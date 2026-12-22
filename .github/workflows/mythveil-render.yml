@@ -118,14 +118,15 @@ jobs:
           with open(env_path, 'a', encoding='utf-8') as env:
               if pending:
                   _, job, engine, source_commit = pending[0]
-                  env.write(f'RENDER_JOB_ID={job}\\n')
-                  env.write(f'RENDER_ENGINE={engine}\\n')
-                  env.write(f'RENDER_SOURCE_REF={source_commit}\\n')
-                  env.write(f'RENDER_EXPECTED_SOURCE_COMMIT={source_commit}\\n')
+                  env.write(f'RENDER_JOB_ID={job}\n')
+                  env.write(f'RENDER_ENGINE={engine}\n')
+                  env.write(f'RENDER_SOURCE_REF={source_commit}\n')
+                  env.write(f'RENDER_EXPECTED_SOURCE_COMMIT={source_commit}\n')
                   print('Selected private queued job:', job, engine, 'source commit:', source_commit)
               else:
-                  env.write('RENDER_ENGINE=idle\\n')
+                  env.write('RENDER_ENGINE=idle\n')
                   print('Private queue empty; no production work selected.')
+          PY
       - name: Checkout private Mythveil source
         if: env.RENDER_ENGINE != 'idle'
         uses: actions/checkout@v4
