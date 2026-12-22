@@ -76,7 +76,7 @@ jobs:
         run: test -n "$PRIVATE_TOKEN" || { echo 'MYTHVEIL_PRIVATE_TOKEN secret is required for private checkout and private delivery.'; exit 1; }
       - name: Checkout temporary public worker repository
         uses: actions/checkout@v4
-      # Isolated fixture test only: never reads or modifies the live private queue; source branches are allowlisted. Malformed SHA and unapproved branch cases are separate.
+      # Isolated fixture test only: never reads or modifies the live private queue; source branches are allowlisted. Malformed SHA and unapproved branch cases are separate. Admin callback contract test now matches jrv.
       - name: Test private queue source selector without touching production queue
         run: python tools/test_render_queue_selector.py
       - name: Checkout private render request queue
