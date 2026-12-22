@@ -116,6 +116,7 @@ def test_mismatched_source_fields_are_rejected():
             "status": "ready",
             "source_ref": "a" * 40,
             "source_commit": "b" * 40,
+            "source_branch": "bridge-prep",
         },
     }
     try:
