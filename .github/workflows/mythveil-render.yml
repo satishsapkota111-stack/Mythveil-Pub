@@ -97,7 +97,7 @@ jobs:
           queue = pathlib.Path('render-queue/requests')
           pending = []
           blocked = []
-          # Queue provenance is pinned to the single approved source branch; callback contract tests run in validation. Source-sync test matches the bounded 2 MiB cap. Headroom compatibility test asserts no proxy routing. Provider adapter is explicitly the pass-through shim.
+          # Queue provenance is pinned to the single approved source branch; callback contract tests run in validation. Source-sync test matches the bounded 2 MiB cap. Headroom compatibility test asserts no proxy routing. Provider adapter is explicitly the pass-through shim. Gemini 503 fallback test uses generic JSON validation.
           allowed_source_branches = {'bridge-prep'}
           if queue.is_dir():
               for path in sorted(queue.glob('*.json')):
