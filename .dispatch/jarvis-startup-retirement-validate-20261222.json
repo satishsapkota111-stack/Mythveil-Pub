@@ -1,0 +1,7 @@
+{
+  "purpose": "Validate Jarvis startup legacy-service retirement wiring and unified runtime after cutover fix",
+  "source_repository": "satishsapkota111-stack/Mythveil",
+  "source_ref": "jarvis-unification-20261221",
+  "render_production": false,
+  "media_smoke_tests": false
+}
