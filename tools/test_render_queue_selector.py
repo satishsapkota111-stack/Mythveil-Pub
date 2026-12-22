@@ -78,12 +78,7 @@ def test_branch_name_or_malformed_sha_is_rejected():
                 "source_branch": "bridge-prep",
             },
         }
-        try:
-            run_selector([request])
-        except SystemExit as exc:
-            assert "immutable source commit SHA" in str(exc)
-        else:
-            raise AssertionError("A mutable or malformed source ref was accepted.")
+        assert run_selector([request]) == "RENDER_ENGINE=idle\\n"
 
 
 def test_unapproved_source_branch_is_rejected():
@@ -99,12 +94,7 @@ def test_unapproved_source_branch_is_rejected():
             "source_branch": "unapproved/branch",
         },
     }
-    try:
-        run_selector([request])
-    except SystemExit as exc:
-        assert "not allowlisted" in str(exc)
-    else:
-        raise AssertionError("An unapproved source branch was accepted.")
+    assert run_selector([request]) == "RENDER_ENGINE=idle\\n"
 
 
 def test_mismatched_source_fields_are_rejected():
@@ -119,12 +109,30 @@ def test_mismatched_source_fields_are_rejected():
             "source_branch": "bridge-prep",
         },
     }
-    try:
-        run_selector([request])
-    except SystemExit as exc:
-        assert "mismatch" in str(exc)
-    else:
-        raise AssertionError("Mismatched source fields were accepted.")
+    assert run_selector([request]) == "RENDER_ENGINE=idle\\n"
+
+
+def test_mixed_queue_skips_invalid_but_selects_valid():
+    bad = {
+        "job_id": "mv_queue_legacy",
+        "engine": "stickstage",
+        "queue": {"schema_version": 1, "status": "ready"},
+    }
+    good_sha = "c" * 40
+    good = {
+        "job_id": "mv_queue_valid",
+        "engine": "director",
+        "queue": {
+            "schema_version": 1,
+            "status": "ready",
+            "source_ref": good_sha,
+            "source_commit": good_sha,
+            "source_branch": "bridge-prep",
+        },
+    }
+    output = run_selector([bad, good])
+    assert "RENDER_JOB_ID=mv_queue_valid" in output
+    assert "RENDER_SOURCE_REF=" + good_sha in output
 
 
 def test_empty_queue_is_idle():
@@ -136,5 +144,6 @@ if __name__ == "__main__":
     test_branch_name_or_malformed_sha_is_rejected()
     test_mismatched_source_fields_are_rejected()
     test_unapproved_source_branch_is_rejected()
+    test_mixed_queue_skips_invalid_but_selects_valid()
     test_empty_queue_is_idle()
     print("PASS: queue selector enforces immutable source commits and fails closed.")
