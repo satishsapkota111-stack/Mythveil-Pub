@@ -64,7 +64,8 @@ jobs:
     env:
       RENDER_ENGINE: ${{ inputs.engine || (contains(github.event.head_commit.message, 'engine=stickstage') && 'stickstage') || (contains(github.event.head_commit.message, 'engine=director') && 'director') || 'validate' }}
       RENDER_JOB_ID: ${{ inputs.job_id || (contains(github.event.head_commit.message, 'job=why_attention_pause_20261221') && 'why_attention_pause_20261221') || (contains(github.event.head_commit.message, 'job=gallery_stickstage_01') && 'gallery_stickstage_01') || (contains(github.event.head_commit.message, 'job=gallery_director_01') && 'gallery_director_01') || (contains(github.event.head_commit.message, 'job=shared_umbrella_stickstage_02') && 'shared_umbrella_stickstage_02') || (contains(github.event.head_commit.message, 'job=shared_umbrella_director_b10_01') && 'shared_umbrella_director_b10_01') || (contains(github.event.head_commit.message, 'job=shared_umbrella_director_b10_02') && 'shared_umbrella_director_b10_02') || (contains(github.event.head_commit.message, 'job=generic_last_train_b10_01') && 'generic_last_train_b10_01') || (contains(github.event.head_commit.message, 'job=director_media_smoke_20261218') && 'director_media_smoke_20261218') || (contains(github.event.head_commit.message, 'job=stickstage_media_smoke_20261218') && 'stickstage_media_smoke_20261218') || 'validation' }}
-      RENDER_SOURCE_REF: ${{ inputs.source_ref || (contains(github.event.head_commit.message, 'source=integration/github-only-production-bridge') && 'integration/github-only-production-bridge') || (contains(github.event.head_commit.message, 'source=integration/director-stickstage-unified') && 'integration/director-stickstage-unified') || (contains(github.event.head_commit.message, 'source=director-native-b10-production') && 'director-native-b10-production') || (contains(github.event.head_commit.message, 'source=jarvis-unification-20261221') && 'jarvis-unification-20261221') || 'jarvis-unification-20261221' }}
+      RENDER_SOURCE_REF: ${{ inputs.source_ref || (contains(github.event.head_commit.message, 'source=integration/github-only-production-bridge') && 'integration/github-only-production-bridge') || (contains(github.event.head_commit.message, 'source=integration/director-stickstage-unified') && 'integration/director-stickstage-unified') || (contains(github.event.head_commit.message, 'source=director-native-b10-production') && 'director-native-b10-production') || (contains(github.event.head_commit.message, 'source=jarvis-unification-20261221') && 'jarvis-unification-20261221') || '' }}
+      RENDER_EXPECTED_SOURCE_COMMIT: ''
       RENDER_REQUEST_REF: ${{ inputs.request_ref || 'render-queue' }}
     timeout-minutes: 60
     steps:
@@ -105,20 +106,26 @@ jobs:
                       and engine in {'director', 'stickstage'}
                       and meta.get('schema_version') == 1
                       and meta.get('status') == 'ready'):
-                      pending.append((path.name, job, engine))
+                      source_commit = str(meta.get('source_commit') or meta.get('source_ref') or '').lower()
+                      if not re.fullmatch(r'[0-9a-f]{40}', source_commit):
+                          raise SystemExit('Queued job has no immutable source commit SHA; refusing render: ' + job)
+                      if meta.get('source_ref') and str(meta['source_ref']).lower() != source_commit:
+                          raise SystemExit('Queued job source_ref/source_commit mismatch; refusing render: ' + job)
+                      pending.append((path.name, job, engine, source_commit))
           env_path = os.environ.get('GITHUB_ENV')
           if not env_path:
               raise SystemExit('GITHUB_ENV is missing; refusing queue selection.')
           with open(env_path, 'a', encoding='utf-8') as env:
               if pending:
-                  _, job, engine = pending[0]
-                  env.write(f'RENDER_JOB_ID={job}\n')
-                  env.write(f'RENDER_ENGINE={engine}\n')
-                  print('Selected private queued job:', job, engine)
+                  _, job, engine, source_commit = pending[0]
+                  env.write(f'RENDER_JOB_ID={job}\\n')
+                  env.write(f'RENDER_ENGINE={engine}\\n')
+                  env.write(f'RENDER_SOURCE_REF={source_commit}\\n')
+                  env.write(f'RENDER_EXPECTED_SOURCE_COMMIT={source_commit}\\n')
+                  print('Selected private queued job:', job, engine, 'source commit:', source_commit)
               else:
-                  env.write('RENDER_ENGINE=idle\n')
+                  env.write('RENDER_ENGINE=idle\\n')
                   print('Private queue empty; no production work selected.')
-          PY
       - name: Checkout private Mythveil source
         if: env.RENDER_ENGINE != 'idle'
         uses: actions/checkout@v4
@@ -128,6 +135,19 @@ jobs:
           token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
           path: mythveil
           persist-credentials: true
+      - name: Verify exact queued source revision
+        if: env.RENDER_ENGINE != 'idle' && env.RENDER_EXPECTED_SOURCE_COMMIT != ''
+        working-directory: mythveil
+        env:
+          EXPECTED_SOURCE_COMMIT: ${{ env.RENDER_EXPECTED_SOURCE_COMMIT }}
+        run: |
+          expected="$EXPECTED_SOURCE_COMMIT"
+          actual="$(git rev-parse HEAD)"
+          test "$actual" = "$expected" || {
+            echo "Private renderer checkout mismatch: expected $expected, got $actual"
+            exit 1
+          }
+          echo "Verified immutable private renderer source commit: $actual"
       - name: Set up Python for complete private source validation
         if: env.RENDER_ENGINE != 'idle'
         uses: actions/setup-python@v5
@@ -847,6 +867,9 @@ jobs:
           bundle=pathlib.Path('private-verify')/bundle_name
           sheet=pathlib.Path('private-verify')/'contact-sheet.png'
           source_commit=subprocess.check_output(['git','-C','mythveil','rev-parse','HEAD'],text=True).strip()
+          expected_source_commit=os.environ.get('RENDER_EXPECTED_SOURCE_COMMIT','').strip()
+          if expected_source_commit and source_commit != expected_source_commit:
+              raise SystemExit('Refusing private receipt for a source revision different from the queued immutable commit.')
           receipt={"job_id":job,"source_commit":source_commit,"private_repository":"satishsapkota111-stack/Mythveil","release_tag":"mythveil-render-"+job,"asset":job+'.mp4',"bytes":video.stat().st_size,"output_sha256":hashlib.sha256(video.read_bytes()).hexdigest(),"telegram_asset":telegram.name,"telegram_bytes":telegram.stat().st_size,"telegram_sha256":hashlib.sha256(telegram.read_bytes()).hexdigest(),"source_bundle":bundle.name,"source_bundle_sha256":hashlib.sha256(bundle.read_bytes()).hexdigest(),"contact_sheet":sheet.name,"contact_sheet_sha256":hashlib.sha256(sheet.read_bytes()).hexdigest(),"artifact_manifest":manifest,"verified_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),"status":"private_receipt_verified","human_review_required":True}
           pathlib.Path('private-verify/private-receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
           subprocess.run(['gh','release','upload','mythveil-render-'+job,'private-verify/private-receipt.json','--repo','satishsapkota111-stack/Mythveil','--clobber'],check=True)
