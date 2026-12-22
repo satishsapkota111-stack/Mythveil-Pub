@@ -97,7 +97,7 @@ jobs:
           queue = pathlib.Path('render-queue/requests')
           pending = []
           blocked = []
-          # Queue provenance is pinned to the single approved source branch; callback contract tests run in validation.
+          # Queue provenance is pinned to the single approved source branch; callback contract tests run in validation. Source-sync test matches the bounded 2 MiB cap.
           allowed_source_branches = {'bridge-prep'}
           if queue.is_dir():
               for path in sorted(queue.glob('*.json')):
