@@ -1,0 +1,7 @@
+{
+  "purpose": "Validate Jarvis unified migration source after correcting deployment-branch guards",
+  "source_repository": "satishsapkota111-stack/Mythveil",
+  "source_ref": "jarvis-unification-20261221",
+  "render_production": false,
+  "media_smoke_tests": false
+}
