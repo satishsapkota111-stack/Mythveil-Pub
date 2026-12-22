@@ -1,0 +1,7 @@
+{
+  "purpose": "Revalidate agent SQLite import-scope hardening after regression assertion correction; no production or media tests",
+  "source_repository": "satishsapkota111-stack/Mythveil",
+  "source_ref": "jarvis-unification-20261221",
+  "render_production": false,
+  "media_smoke_tests": false
+}
