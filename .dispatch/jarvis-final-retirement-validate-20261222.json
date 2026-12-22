@@ -1,0 +1,7 @@
+{
+  "purpose": "Validate final Jarvis legacy retirement fixes including null-delimited orphan supervisor detection",
+  "source_repository": "satishsapkota111-stack/Mythveil",
+  "source_ref": "jarvis-unification-20261221",
+  "render_production": false,
+  "media_smoke_tests": false
+}
