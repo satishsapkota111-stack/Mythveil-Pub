@@ -13,9 +13,9 @@ class ProviderRetirementHardeningTests(unittest.TestCase):
             proc = Path(tmp) / "123"
             proc.mkdir()
             (proc / "cmdline").write_bytes(
-                b"/usr/bin/node\\x00"
-                b"/home/user/integrations/omniroute/bin/cli.js\\x00"
-                b"serve\\x00"
+                b"/usr/bin/node\x00"
+                b"/home/user/integrations/omniroute/bin/cli.js\x00"
+                b"serve\x00"
             )
             self.assertEqual(
                 legacy._read_process_cmdline(proc),
@@ -30,14 +30,14 @@ class ProviderRetirementHardeningTests(unittest.TestCase):
             listener.mkdir()
             for proc in (unrelated, listener):
                 (proc / "cmdline").write_bytes(
-                    b"/usr/bin/node\\x00/home/user/integrations/omniroute/bin/cli.js\\x00serve\\x00"
+                    b"/usr/bin/node\x00/home/user/integrations/omniroute/bin/cli.js\x00serve\x00"
                 )
             original_iterdir = Path.iterdir
             def fake_iterdir(path):
                 if path == Path("/proc"):
                     return iter((unrelated, listener))
                 return original_iterdir(path)
-            with patch.object(legacy, "_listener_pids", return_value={222}), \\
+            with patch.object(legacy, "_listener_pids", return_value={222}), \
                  patch.object(Path, "iterdir", fake_iterdir):
                 matches = legacy._matching_provider_listener_processes(20128, "omniroute")
             self.assertEqual(set(matches), {222})
@@ -50,7 +50,7 @@ class ProviderRetirementHardeningTests(unittest.TestCase):
             services.mkdir(parents=True)
             outside = root / "outside"
             outside.mkdir()
-            (outside / "run").write_text("#!/bin/sh\\n# omniroute /integrations/omniroute/\\n")
+            (outside / "run").write_text("#!/bin/sh\n# omniroute /integrations/omniroute/\n")
             (services / "mythveil-omniroute").symlink_to(outside, target_is_directory=True)
             with patch.dict(os.environ, {"PREFIX": str(prefix)}):
                 result = legacy._retire_service(
