@@ -1474,6 +1474,26 @@ class JarvisTests(unittest.TestCase):
         self.assertGreater(confirm, resume)
         self.assertIn("for service in self.background_services:", source[resume:confirm])
 
+    def test_device_sync_retired_source_allowlist_covers_provider_artifacts(self):
+        source = (ROOT / "tools" / "mythveil_agent.py").read_text(encoding="utf-8")
+        tree = ast.parse(source)
+        retired = next(
+            ast.literal_eval(node.value)
+            for node in tree.body
+            if isinstance(node, ast.Assign)
+            and any(isinstance(target, ast.Name) and target.id == "RETIRED_SOURCE_FILES"
+                    for target in node.targets)
+        )
+        expected = {
+            "engine/headroom_adapter.py",
+            "tools/headroom_adapter_tests.py",
+            "tools/headroom_runtime_check.py",
+            "tools/headroom_service_install.py",
+            "tools/omniroute_integration_tests.py",
+            "tools/omniroute_provider_transfer.py",
+        }
+        self.assertTrue(expected.issubset(retired))
+
     def test_provider_retirement_matches_only_processes_owning_dedicated_listener(self):
         from multibot import jarvis_legacy_services
         with tempfile.TemporaryDirectory() as tmp:
