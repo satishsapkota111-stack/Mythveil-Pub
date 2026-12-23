@@ -1,0 +1,11 @@
+{
+  "id": "special-modes-test-videos-20261223",
+  "type": "owner_request",
+  "repo": "satishsapkota111-stack/Mythveil",
+  "pull_request": 32,
+  "branch": "integration/director-native-special-modes-20261223",
+  "instructions_doc": "docs/SPECIAL_MODES_TEST_VIDEOS.md",
+  "task": "Create one Director test video per special mode (how/whatif/why), pass each to gallery, index it, report index entries. Original upstream parts only. No public upload.",
+  "render_production": false,
+  "requested_at": "2026-12-23T11:05:00Z"
+}
