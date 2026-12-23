@@ -1500,6 +1500,23 @@ class JarvisTests(unittest.TestCase):
                 )
         self.assertEqual(set(matches), {222})
 
+    def test_non_listener_provider_process_defers_retirement_without_signaling(self):
+        from multibot import jarvis_legacy_services
+        with patch.object(
+            jarvis_legacy_services, "_matching_provider_processes",
+            return_value={111: "node /integrations/omniroute/cli.js serve"},
+        ), patch.object(
+            jarvis_legacy_services, "_matching_provider_listener_processes",
+            return_value={},
+        ), patch.object(
+            jarvis_legacy_services, "_port_open", return_value=False,
+        ), patch.object(
+            jarvis_legacy_services.time, "monotonic", side_effect=[0, 6, 6, 15],
+        ), patch.object(jarvis_legacy_services.os, "kill") as kill:
+            result = jarvis_legacy_services._stop_orphan_listener(20128, "omniroute")
+        self.assertFalse(result)
+        kill.assert_not_called()
+
     def test_provider_retirement_preserves_symlink_service_directory(self):
         import os
         from multibot import jarvis_legacy_services
