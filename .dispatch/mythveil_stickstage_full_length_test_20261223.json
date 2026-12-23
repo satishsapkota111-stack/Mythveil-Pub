@@ -1,0 +1,7 @@
+{
+  "purpose": "owner-authorized private full-length StickStage renderer validation",
+  "job_id": "mythveil_stickstage_full_length_test_20261223",
+  "engine": "stickstage",
+  "source_ref": "bridge-prep",
+  "public_release": false
+}
