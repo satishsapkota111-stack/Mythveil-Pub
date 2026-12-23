@@ -1,10 +1,8 @@
 {
-  "id": "device-agent-self-install-20261223",
-  "type": "owner_request",
-  "repo": "satishsapkota111-stack/Mythveil",
-  "pull_request": 33,
-  "branch": "jarvis-incident-pipeline-20261223",
-  "task": "Self-install reliable device agent: run tools/device_agent_bootstrap.py <repo_dir> <state_dir> from branch jarvis-incident-pipeline-20261223. It snapshots current files, pulls new agent, runs tests, verifies heartbeat, rolls back on any failure. Then process dispatch special-modes-test-videos-20261223 and report status + heartbeat back to GitHub.",
-  "render_production": false,
-  "requested_at": "2026-12-23T11:06:00Z"
+  "purpose": "Self-install reliable device agent: run tools/device_agent_bootstrap.py from branch jarvis-incident-pipeline-20261223 (PR #33), verify heartbeat, rollback on failure, then process special mode test video jobs and report status.",
+  "job_id": "device-agent-self-install-20261223",
+  "engine": "jarvis",
+  "source_ref": "jarvis-incident-pipeline-20261223",
+  "request_ref": "device-agent-upgrade-20261223",
+  "approval_gate": "private_review_only_no_public_release"
 }

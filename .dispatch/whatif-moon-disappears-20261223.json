@@ -1,0 +1,11 @@
+{
+  "purpose": "Owner-authorised Director test video for special mode /whatif: What if the Moon disappeared tomorrow? Render via original upstream Director/B10, verify output, pass to gallery and index it.",
+  "job_id": "whatif-moon-disappears-20261223",
+  "engine": "director",
+  "workflow": "whatif",
+  "source_ref": "integration/director-native-special-modes-20261223",
+  "request_ref": "special-modes-test-videos-20261223",
+  "approval_gate": "private_review_only_no_public_release",
+  "gallery_delivery": true,
+  "index_in_gallery": true
+}
