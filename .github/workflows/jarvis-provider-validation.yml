@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - jarvis-validation-20261223
+  pull_request:
+    branches:
+      - main
 
 permissions:
   contents: read
