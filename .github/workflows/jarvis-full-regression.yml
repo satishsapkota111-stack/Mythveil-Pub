@@ -3,7 +3,7 @@ name: Jarvis full offline regression suite
 on:
   push:
     branches:
-      - jarvis-full-suite-20261223
+      - jarvis-final-suite-20261223
 
 permissions:
   contents: read
