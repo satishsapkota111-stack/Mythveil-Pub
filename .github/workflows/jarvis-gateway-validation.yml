@@ -1,0 +1,23 @@
+name: Jarvis direct provider gateway tests
+
+on:
+  push:
+    branches:
+      - jarvis-gateway-validation-20261223
+
+permissions:
+  contents: read
+
+jobs:
+  gateway-contracts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile extracted production gateway and tests
+        run: python -m py_compile multibot/model_gateway.py tools/model_gateway_test.py
+      - name: Test provider allowlist, retry and failover
+        run: python -m unittest tools.model_gateway_test -v
