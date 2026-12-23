@@ -105,16 +105,12 @@ def _read_process_cmdline(proc_entry: Path) -> list[str]:
     return [part.decode("utf-8", "replace") for part in raw.split(bytes([0])) if part]
 
 
-def _matching_provider_listener_processes(port: int, process_marker: str) -> dict[int, str]:
-    """Return only exact provider processes that own a socket listening on port."""
+def _matching_provider_processes(process_marker: str) -> dict[int, str]:
+    """Return processes whose argv independently proves an exact retired-provider identity."""
     marker = str(process_marker).casefold()
-    listener_pids = _listener_pids(port)
-    if not listener_pids:
-        return {}
     matches: dict[int, str] = {}
     try:
-        entries = [entry for entry in Path("/proc").iterdir()
-                   if entry.name.isdigit() and int(entry.name) in listener_pids]
+        entries = [entry for entry in Path("/proc").iterdir() if entry.name.isdigit()]
     except OSError:
         return matches
     for entry in entries:
@@ -137,6 +133,15 @@ def _matching_provider_listener_processes(port: int, process_marker: str) -> dic
         if identity_matches:
             matches[int(entry.name)] = " ".join(argv)[:240]
     return matches
+
+
+def _matching_provider_listener_processes(port: int, process_marker: str) -> dict[int, str]:
+    """Return exact provider processes that own a socket listening on port."""
+    listener_pids = _listener_pids(port)
+    if not listener_pids:
+        return {}
+    processes = _matching_provider_processes(process_marker)
+    return {pid: command for pid, command in processes.items() if pid in listener_pids}
 
 
 def _stop_orphan_listener(port: int, process_marker: str) -> bool:
@@ -165,7 +170,9 @@ def _stop_orphan_listener(port: int, process_marker: str) -> bool:
     deadline = time.monotonic() + 8
     while time.monotonic() < deadline and _matching_provider_listener_processes(port, process_marker):
         time.sleep(0.25)
-    return not _matching_provider_listener_processes(port, process_marker) and not _port_open(port)
+    return (not _matching_provider_processes(process_marker)
+            and not _matching_provider_listener_processes(port, process_marker)
+            and not _port_open(port))
 
 
 def _stop_orphan_runsv(name: str) -> str:
@@ -330,6 +337,49 @@ def _remove_legacy_integration(name: str) -> str:
     if target.exists() or target.is_symlink():
         return name + ": integration removal could not be verified"
     return name + ": integration and stored credentials removed"
+
+
+def inspect_legacy_gateway_state() -> list[dict[str, object]]:
+    """Read-only proof of service, process, listener, port and integration retirement."""
+    prefix = Path(os.environ.get("PREFIX") or "/data/data/com.termux/files/usr")
+    home = Path.home()
+    targets = (
+        ("headroom", "mythveil-headroom", 8787, "headroom"),
+        ("omniroute", "mythveil-omniroute", 20128, "omniroute"),
+    )
+    results: list[dict[str, object]] = []
+    for integration_name, service_name, port, marker in targets:
+        service_dir = prefix / "var" / "service" / service_name
+        integration_dir = (
+            home / ".local" / "share" / "mythveil" / "integrations" / integration_name
+        )
+        try:
+            processes = _matching_provider_processes(marker)
+            listeners = _matching_provider_listener_processes(port, marker)
+            port_open = _port_open(port)
+            service_present = service_dir.exists() or service_dir.is_symlink()
+            integration_present = integration_dir.exists() or integration_dir.is_symlink()
+            retired = not any((
+                service_present, integration_present, processes, listeners, port_open
+            ))
+            results.append({
+                "provider": integration_name,
+                "service_present": service_present,
+                "service_symlink": service_dir.is_symlink(),
+                "integration_present": integration_present,
+                "integration_symlink": integration_dir.is_symlink(),
+                "process_pids": sorted(processes),
+                "listener_pids": sorted(listeners),
+                "port_open": port_open,
+                "status": "retired" if retired else "deferred",
+            })
+        except Exception as exc:
+            results.append({
+                "provider": integration_name,
+                "status": "unverified",
+                "error": type(exc).__name__,
+            })
+    return results
 
 
 def retire_legacy_gateway_services() -> list[str]:
