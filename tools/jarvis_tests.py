@@ -1501,7 +1501,7 @@ class JarvisTests(unittest.TestCase):
             with patch.object(Path, "home", return_value=home), \
                  patch.dict(os.environ, {"PREFIX": str(prefix)}), \
                  patch.object(jarvis_legacy_services, "_matching_provider_processes", side_effect=[
-                     {201: "node /integrations/omniroute/cli.js serve"}, {}
+                     {}, {201: "node /integrations/omniroute/cli.js serve"}
                  ]), \
                  patch.object(jarvis_legacy_services, "_matching_provider_listener_processes", return_value={}), \
                  patch.object(jarvis_legacy_services, "_port_open", return_value=False):
