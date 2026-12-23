@@ -11,9 +11,9 @@ class ProcessCmdlineParserTests(unittest.TestCase):
             proc = Path(tmp) / "123"
             proc.mkdir()
             (proc / "cmdline").write_bytes(
-                b"/data/data/com.termux/files/usr/bin/node\\x00"
-                b"/home/user/integrations/omniroute/bin/cli.js\\x00"
-                b"serve\\x00"
+                b"/data/data/com.termux/files/usr/bin/node\x00"
+                b"/home/user/integrations/omniroute/bin/cli.js\x00"
+                b"serve\x00"
             )
             self.assertEqual(
                 _read_process_cmdline(proc),
