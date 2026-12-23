@@ -1,0 +1,6 @@
+{
+  "purpose": "full offline validation only",
+  "source_ref": "bridge-prep",
+  "engine": "validate",
+  "no_production_render": true
+}
