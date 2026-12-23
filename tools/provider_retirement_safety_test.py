@@ -13,9 +13,9 @@ class ProviderRetirementSafetyTests(unittest.TestCase):
             proc = Path(tmp) / "123"
             proc.mkdir()
             (proc / "cmdline").write_bytes(
-                b"/data/data/com.termux/files/usr/bin/node\\x00"
-                b"/home/user/integrations/omniroute/bin/cli.js\\x00"
-                b"serve\\x00"
+                b"/data/data/com.termux/files/usr/bin/node\x00"
+                b"/home/user/integrations/omniroute/bin/cli.js\x00"
+                b"serve\x00"
             )
             self.assertEqual(
                 legacy._read_process_cmdline(proc),
@@ -30,7 +30,7 @@ class ProviderRetirementSafetyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             service = Path(tmp) / "var" / "service" / "mythveil-omniroute"
             service.mkdir(parents=True)
-            (service / "run").write_text("#!/bin/sh\\nexec /usr/bin/unrelated-service\\n")
+            (service / "run").write_text("#!/bin/sh\nexec /usr/bin/unrelated-service\n")
             with patch.dict(os.environ, {"PREFIX": tmp}), patch.object(legacy.shutil, "which", return_value="sv"):
                 result = legacy._retire_service(
                     "mythveil-omniroute",
