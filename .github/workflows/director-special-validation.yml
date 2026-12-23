@@ -2,6 +2,8 @@ name: Director special workflow isolated validation
 on:
   push:
     branches: [validate-director-special-20261223]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
