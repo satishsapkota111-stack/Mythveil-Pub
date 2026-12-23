@@ -1474,6 +1474,62 @@ class JarvisTests(unittest.TestCase):
         self.assertGreater(confirm, resume)
         self.assertIn("for service in self.background_services:", source[resume:confirm])
 
+    def test_legacy_provider_retirement_inspection_requires_all_artifacts_absent(self):
+        import os
+        from multibot import jarvis_legacy_services
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "home"
+            prefix = Path(tmp) / "prefix"
+            home.mkdir()
+            (prefix / "var" / "service").mkdir(parents=True)
+            with patch.object(Path, "home", return_value=home), \
+                 patch.dict(os.environ, {"PREFIX": str(prefix)}), \
+                 patch.object(jarvis_legacy_services, "_matching_provider_processes", return_value={}), \
+                 patch.object(jarvis_legacy_services, "_matching_provider_listener_processes", return_value={}), \
+                 patch.object(jarvis_legacy_services, "_port_open", return_value=False):
+                results = jarvis_legacy_services.inspect_legacy_gateway_state()
+        self.assertEqual([item["status"] for item in results], ["retired", "retired"])
+
+    def test_legacy_provider_retirement_inspection_defers_when_process_remains(self):
+        import os
+        from multibot import jarvis_legacy_services
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "home"
+            prefix = Path(tmp) / "prefix"
+            home.mkdir()
+            (prefix / "var" / "service").mkdir(parents=True)
+            with patch.object(Path, "home", return_value=home), \
+                 patch.dict(os.environ, {"PREFIX": str(prefix)}), \
+                 patch.object(jarvis_legacy_services, "_matching_provider_processes", side_effect=[
+                     {201: "node /integrations/omniroute/cli.js serve"}, {}
+                 ]), \
+                 patch.object(jarvis_legacy_services, "_matching_provider_listener_processes", return_value={}), \
+                 patch.object(jarvis_legacy_services, "_port_open", return_value=False):
+                results = jarvis_legacy_services.inspect_legacy_gateway_state()
+        self.assertEqual(results[0]["status"], "retired")
+        self.assertEqual(results[1]["status"], "deferred")
+        self.assertEqual(results[1]["process_pids"], [201])
+
+    def test_device_sync_retired_source_allowlist_covers_provider_artifacts(self):
+        source = (ROOT / "tools" / "mythveil_agent.py").read_text(encoding="utf-8")
+        tree = ast.parse(source)
+        retired = next(
+            ast.literal_eval(node.value)
+            for node in tree.body
+            if isinstance(node, ast.Assign)
+            and any(isinstance(target, ast.Name) and target.id == "RETIRED_SOURCE_FILES"
+                    for target in node.targets)
+        )
+        expected = {
+            "engine/headroom_adapter.py",
+            "tools/headroom_adapter_tests.py",
+            "tools/headroom_runtime_check.py",
+            "tools/headroom_service_install.py",
+            "tools/omniroute_integration_tests.py",
+            "tools/omniroute_provider_transfer.py",
+        }
+        self.assertTrue(expected.issubset(retired))
+
     def test_provider_retirement_matches_only_processes_owning_dedicated_listener(self):
         from multibot import jarvis_legacy_services
         with tempfile.TemporaryDirectory() as tmp:
@@ -1499,6 +1555,23 @@ class JarvisTests(unittest.TestCase):
                     20128, "omniroute"
                 )
         self.assertEqual(set(matches), {222})
+
+    def test_non_listener_provider_process_defers_retirement_without_signaling(self):
+        from multibot import jarvis_legacy_services
+        with patch.object(
+            jarvis_legacy_services, "_matching_provider_processes",
+            return_value={111: "node /integrations/omniroute/cli.js serve"},
+        ), patch.object(
+            jarvis_legacy_services, "_matching_provider_listener_processes",
+            return_value={},
+        ), patch.object(
+            jarvis_legacy_services, "_port_open", return_value=False,
+        ), patch.object(
+            jarvis_legacy_services.time, "monotonic", side_effect=[0, 6, 6, 15],
+        ), patch.object(jarvis_legacy_services.os, "kill") as kill:
+            result = jarvis_legacy_services._stop_orphan_listener(20128, "omniroute")
+        self.assertFalse(result)
+        kill.assert_not_called()
 
     def test_provider_retirement_preserves_symlink_service_directory(self):
         import os
