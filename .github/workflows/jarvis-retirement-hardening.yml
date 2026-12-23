@@ -1,0 +1,23 @@
+name: Jarvis retirement hardening offline tests
+
+on:
+  push:
+    branches:
+      - jarvis-retirement-hardening-20261223
+
+permissions:
+  contents: read
+
+jobs:
+  safety-regressions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile reviewed source and tests
+        run: python -m py_compile multibot/jarvis_legacy_services.py tools/provider_retirement_hardening_test.py
+      - name: Run retirement safety regressions
+        run: python -m unittest tools.provider_retirement_hardening_test -v
