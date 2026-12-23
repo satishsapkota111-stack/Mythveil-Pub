@@ -1474,6 +1474,17 @@ class JarvisTests(unittest.TestCase):
         self.assertGreater(confirm, resume)
         self.assertIn("for service in self.background_services:", source[resume:confirm])
 
+    def test_provider_process_scan_fails_closed_when_proc_is_unreadable(self):
+        from multibot import jarvis_legacy_services
+        original_iterdir = Path.iterdir
+        def unreadable_proc(path):
+            if path == Path("/proc"):
+                raise PermissionError("procfs unavailable")
+            return original_iterdir(path)
+        with patch.object(Path, "iterdir", unreadable_proc):
+            with self.assertRaises(PermissionError):
+                jarvis_legacy_services._matching_provider_processes("omniroute")
+
     def test_legacy_provider_retirement_inspection_requires_all_artifacts_absent(self):
         import os
         from multibot import jarvis_legacy_services
