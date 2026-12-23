@@ -105,16 +105,12 @@ def _read_process_cmdline(proc_entry: Path) -> list[str]:
     return [part.decode("utf-8", "replace") for part in raw.split(bytes([0])) if part]
 
 
-def _matching_provider_listener_processes(port: int, process_marker: str) -> dict[int, str]:
-    """Return only exact provider processes that own a socket listening on port."""
+def _matching_provider_processes(process_marker: str) -> dict[int, str]:
+    """Return processes whose argv independently proves an exact retired-provider identity."""
     marker = str(process_marker).casefold()
-    listener_pids = _listener_pids(port)
-    if not listener_pids:
-        return {}
     matches: dict[int, str] = {}
     try:
-        entries = [entry for entry in Path("/proc").iterdir()
-                   if entry.name.isdigit() and int(entry.name) in listener_pids]
+        entries = [entry for entry in Path("/proc").iterdir() if entry.name.isdigit()]
     except OSError:
         return matches
     for entry in entries:
@@ -137,6 +133,15 @@ def _matching_provider_listener_processes(port: int, process_marker: str) -> dic
         if identity_matches:
             matches[int(entry.name)] = " ".join(argv)[:240]
     return matches
+
+
+def _matching_provider_listener_processes(port: int, process_marker: str) -> dict[int, str]:
+    """Return exact provider processes that own a socket listening on port."""
+    listener_pids = _listener_pids(port)
+    if not listener_pids:
+        return {}
+    processes = _matching_provider_processes(process_marker)
+    return {pid: command for pid, command in processes.items() if pid in listener_pids}
 
 
 def _stop_orphan_listener(port: int, process_marker: str) -> bool:
@@ -165,7 +170,7 @@ def _stop_orphan_listener(port: int, process_marker: str) -> bool:
     deadline = time.monotonic() + 8
     while time.monotonic() < deadline and _matching_provider_listener_processes(port, process_marker):
         time.sleep(0.25)
-    return not _matching_provider_listener_processes(port, process_marker) and not _port_open(port)
+    return (not _matching_provider_processes(process_marker)\n            and not _matching_provider_listener_processes(port, process_marker)\n            and not _port_open(port))
 
 
 def _stop_orphan_runsv(name: str) -> str:
