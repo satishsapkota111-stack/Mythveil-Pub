@@ -106,15 +106,26 @@ def _read_process_cmdline(proc_entry: Path) -> list[str]:
 
 
 def _matching_provider_processes(process_marker: str) -> dict[int, str]:
-    """Return processes whose argv independently proves an exact retired-provider identity."""
+    """Return exact retired-provider processes; fail closed if current-user argv is unreadable."""
     marker = str(process_marker).casefold()
     matches: dict[int, str] = {}
-    try:
-        entries = [entry for entry in Path("/proc").iterdir() if entry.name.isdigit()]
-    except OSError:
-        return matches
+    entries = [entry for entry in Path("/proc").iterdir() if entry.name.isdigit()]
+    current_uid = os.getuid()
     for entry in entries:
-        argv = _read_process_cmdline(entry)
+        try:
+            if entry.stat().st_uid != current_uid:
+                continue
+            raw = (entry / "cmdline").read_bytes()
+        except ProcessLookupError:
+            continue
+        except OSError as exc:
+            raise OSError(
+                "Cannot verify current-user process identity for PID " + entry.name
+            ) from exc
+        argv = [
+            item.decode("utf-8", "replace")
+            for item in raw.split(bytes([0])) if item
+        ]
         lowered = " ".join(argv).casefold()
         if marker == "omniroute":
             identity_matches = (
