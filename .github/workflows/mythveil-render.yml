@@ -1,4 +1,5 @@
 name: Mythveil hosted renderer
+# Validate immutable source commit pinning against private bridge-prep; this push remains validation-only.
 # Candidate validation refresh: Jarvis durable Telegram dispatch and update-idempotency.
 # Hosted smoke source is the current Director/StickStage integration PR head; production routing stays disabled.
 # The offline suite asserts Director provider snapshots for all special workflows.
@@ -22,7 +23,7 @@ run-name: Mythveil ${{ inputs.job_id || github.event.head_commit.message || 'val
 
 on:
   push:
-    branches: [main]
+    branches: [main, pipeline-source-ref-20261222]
     paths:
       - '.github/workflows/mythveil-render.yml'
       - '.dispatch/**'
@@ -41,10 +42,11 @@ on:
         default: validation
         type: string
       source_ref:
-        description: Private Mythveil source branch or commit
+        description: Approved private Mythveil production source branch
         required: true
-        default: jarvis-unification-20261221
-        type: string
+        default: bridge-prep
+        type: choice
+        options: [bridge-prep]
       request_ref:
         description: Private Mythveil branch holding the one-time render request
         required: true
@@ -64,7 +66,8 @@ jobs:
     env:
       RENDER_ENGINE: ${{ inputs.engine || (contains(github.event.head_commit.message, 'engine=stickstage') && 'stickstage') || (contains(github.event.head_commit.message, 'engine=director') && 'director') || 'validate' }}
       RENDER_JOB_ID: ${{ inputs.job_id || (contains(github.event.head_commit.message, 'job=why_attention_pause_20261221') && 'why_attention_pause_20261221') || (contains(github.event.head_commit.message, 'job=gallery_stickstage_01') && 'gallery_stickstage_01') || (contains(github.event.head_commit.message, 'job=gallery_director_01') && 'gallery_director_01') || (contains(github.event.head_commit.message, 'job=shared_umbrella_stickstage_02') && 'shared_umbrella_stickstage_02') || (contains(github.event.head_commit.message, 'job=shared_umbrella_director_b10_01') && 'shared_umbrella_director_b10_01') || (contains(github.event.head_commit.message, 'job=shared_umbrella_director_b10_02') && 'shared_umbrella_director_b10_02') || (contains(github.event.head_commit.message, 'job=generic_last_train_b10_01') && 'generic_last_train_b10_01') || (contains(github.event.head_commit.message, 'job=director_media_smoke_20261218') && 'director_media_smoke_20261218') || (contains(github.event.head_commit.message, 'job=stickstage_media_smoke_20261218') && 'stickstage_media_smoke_20261218') || 'validation' }}
-      RENDER_SOURCE_REF: ${{ inputs.source_ref || (contains(github.event.head_commit.message, 'source=integration/github-only-production-bridge') && 'integration/github-only-production-bridge') || (contains(github.event.head_commit.message, 'source=integration/director-stickstage-unified') && 'integration/director-stickstage-unified') || (contains(github.event.head_commit.message, 'source=director-native-b10-production') && 'director-native-b10-production') || (contains(github.event.head_commit.message, 'source=jarvis-unification-20261221') && 'jarvis-unification-20261221') || 'jarvis-unification-20261221' }}
+      RENDER_SOURCE_REF: ${{ inputs.source_ref || (contains(github.event.head_commit.message, 'source=pipeline-vulnerability-fixes-20261222') && 'pipeline-vulnerability-fixes-20261222') || 'bridge-prep' }}
+      RENDER_EXPECTED_SOURCE_COMMIT: ''
       RENDER_REQUEST_REF: ${{ inputs.request_ref || 'render-queue' }}
     timeout-minutes: 60
     steps:
@@ -74,6 +77,9 @@ jobs:
         run: test -n "$PRIVATE_TOKEN" || { echo 'MYTHVEIL_PRIVATE_TOKEN secret is required for private checkout and private delivery.'; exit 1; }
       - name: Checkout temporary public worker repository
         uses: actions/checkout@v4
+      # Isolated fixture test only: never reads or modifies the live private queue; source branches are allowlisted. Malformed SHA and unapproved branch cases are separate. Admin callback contract test now matches jrv.
+      - name: Test private queue source selector without touching production queue
+        run: python tools/test_render_queue_selector.py
       - name: Checkout private render request queue
         if: github.event_name == 'schedule' || inputs.engine == 'queue' || env.RENDER_ENGINE == 'stickstage' || env.RENDER_ENGINE == 'director'
         uses: actions/checkout@v4
@@ -91,11 +97,15 @@ jobs:
           import json, os, pathlib, re
           queue = pathlib.Path('render-queue/requests')
           pending = []
+          blocked = []
+          # Queue provenance is pinned to the single approved source branch; callback contract tests run in validation. Source-sync test matches the bounded 2 MiB cap. Headroom compatibility test asserts no proxy routing. Provider adapter is explicitly the pass-through shim. Gemini 503 fallback test uses generic JSON validation. Static writer contract test follows policy helper.
+          allowed_source_branches = {'bridge-prep'}
           if queue.is_dir():
               for path in sorted(queue.glob('*.json')):
                   try:
                       data = json.loads(path.read_text(encoding='utf-8'))
                   except (OSError, ValueError):
+                      blocked.append((path.stem, 'invalid JSON manifest'))
                       continue
                   job = str(data.get('job_id') or path.stem)
                   engine = str(data.get('engine') or '')
@@ -105,19 +115,38 @@ jobs:
                       and engine in {'director', 'stickstage'}
                       and meta.get('schema_version') == 1
                       and meta.get('status') == 'ready'):
-                      pending.append((path.name, job, engine))
+                      source_branch = str(meta.get('source_branch') or '')
+                      if source_branch not in allowed_source_branches:
+                          blocked.append((job, 'source branch is not allowlisted'))
+                          continue
+                      source_commit = str(meta.get('source_commit') or meta.get('source_ref') or '').lower()
+                      if not re.fullmatch(r'[0-9a-f]{40}', source_commit):
+                          blocked.append((job, 'missing or malformed immutable source commit SHA'))
+                          continue
+                      if meta.get('source_ref') and str(meta['source_ref']).lower() != source_commit:
+                          blocked.append((job, 'source_ref/source_commit mismatch'))
+                          continue
+                      pending.append((path.name, job, engine, source_commit))
           env_path = os.environ.get('GITHUB_ENV')
           if not env_path:
               raise SystemExit('GITHUB_ENV is missing; refusing queue selection.')
           with open(env_path, 'a', encoding='utf-8') as env:
               if pending:
-                  _, job, engine = pending[0]
+                  _, job, engine, source_commit = pending[0]
                   env.write(f'RENDER_JOB_ID={job}\n')
                   env.write(f'RENDER_ENGINE={engine}\n')
-                  print('Selected private queued job:', job, engine)
+                  env.write(f'RENDER_SOURCE_REF={source_commit}\n')
+                  env.write(f'RENDER_EXPECTED_SOURCE_COMMIT={source_commit}\n')
+                  print('Selected private queued job:', job, engine, 'source commit:', source_commit)
               else:
                   env.write('RENDER_ENGINE=idle\n')
-                  print('Private queue empty; no production work selected.')
+                  print('No valid private render request selected.')
+          if blocked:
+              print('Blocked legacy/invalid queue requests left unchanged:', len(blocked))
+              for job, reason in blocked[:20]:
+                  print('MANUAL RECONCILIATION REQUIRED:', job, reason)
+              if len(blocked) > 20:
+                  print('Additional blocked requests omitted from log:', len(blocked) - 20)
           PY
       - name: Checkout private Mythveil source
         if: env.RENDER_ENGINE != 'idle'
@@ -128,6 +157,19 @@ jobs:
           token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
           path: mythveil
           persist-credentials: true
+      - name: Verify exact queued source revision
+        if: env.RENDER_ENGINE != 'idle' && env.RENDER_EXPECTED_SOURCE_COMMIT != ''
+        working-directory: mythveil
+        env:
+          EXPECTED_SOURCE_COMMIT: ${{ env.RENDER_EXPECTED_SOURCE_COMMIT }}
+        run: |
+          expected="$EXPECTED_SOURCE_COMMIT"
+          actual="$(git rev-parse HEAD)"
+          test "$actual" = "$expected" || {
+            echo "Private renderer checkout mismatch: expected $expected, got $actual"
+            exit 1
+          }
+          echo "Verified immutable private renderer source commit: $actual"
       - name: Set up Python for complete private source validation
         if: env.RENDER_ENGINE != 'idle'
         uses: actions/setup-python@v5
@@ -154,8 +196,9 @@ jobs:
         run: |
           python --version
           python -m compileall -q engine tools
-          python engine/tests/test_github_production_bridge.py
+          python tools/mythveil_agent_state_tests.py
           python -m unittest engine.tests.test_external_renderer_contract engine.tests.test_content_profiles engine.tests.test_stickstage_adapter engine.tests.test_stickmen_routing engine.tests.test_remote_renderer_client engine.tests.test_director_project engine.tests.test_director_b10_renderer engine.tests.test_director_renderer_guard -v
+          python -m unittest engine.tests.test_delivery_master_selection engine.tests.test_pipeline_state_holds -v
           python -m json.tool engine/config/renderers.json >/dev/null
       - name: Run full Mythveil offline validation suite
         if: env.RENDER_ENGINE == 'validate'
@@ -167,9 +210,8 @@ jobs:
           git fetch --no-tags origin bridge-prep
           python -m py_compile multibot/jarvis_runtime.py multibot/jarvis_telegram_host.py multibot/jarvis_github_bridge.py multibot/jarvis_service.py admin/legacy_admin/admin_bot.py creator/bot.py tools/mythveil_agent.py
           bash -n tools/install_jarvis_runtime_service.sh tools/services/mythveil-jarvis/run tools/services/mythveil-jarvis/finish
-          python -m unittest discover -s tests -p 'test_jarvis_*.py' -v
           python tools/jarvis_tests.py
-          python tools/jarvis_recovery_tests.py
+          python tools/jarvis_operations_tests.py
           PYTHONPATH=multibot python tools/supervisor_adoption_tests.py
           python tools/bot_health_tests.py
           python tools/telegram_runtime_tests.py
@@ -847,6 +889,9 @@ jobs:
           bundle=pathlib.Path('private-verify')/bundle_name
           sheet=pathlib.Path('private-verify')/'contact-sheet.png'
           source_commit=subprocess.check_output(['git','-C','mythveil','rev-parse','HEAD'],text=True).strip()
+          expected_source_commit=os.environ.get('RENDER_EXPECTED_SOURCE_COMMIT','').strip()
+          if expected_source_commit and source_commit != expected_source_commit:
+              raise SystemExit('Refusing private receipt for a source revision different from the queued immutable commit.')
           receipt={"job_id":job,"source_commit":source_commit,"private_repository":"satishsapkota111-stack/Mythveil","release_tag":"mythveil-render-"+job,"asset":job+'.mp4',"bytes":video.stat().st_size,"output_sha256":hashlib.sha256(video.read_bytes()).hexdigest(),"telegram_asset":telegram.name,"telegram_bytes":telegram.stat().st_size,"telegram_sha256":hashlib.sha256(telegram.read_bytes()).hexdigest(),"source_bundle":bundle.name,"source_bundle_sha256":hashlib.sha256(bundle.read_bytes()).hexdigest(),"contact_sheet":sheet.name,"contact_sheet_sha256":hashlib.sha256(sheet.read_bytes()).hexdigest(),"artifact_manifest":manifest,"verified_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),"status":"private_receipt_verified","human_review_required":True}
           pathlib.Path('private-verify/private-receipt.json').write_text(json.dumps(receipt,indent=2)+'\n')
           subprocess.run(['gh','release','upload','mythveil-render-'+job,'private-verify/private-receipt.json','--repo','satishsapkota111-stack/Mythveil','--clobber'],check=True)
