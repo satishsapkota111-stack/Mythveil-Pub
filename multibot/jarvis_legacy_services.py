@@ -170,7 +170,9 @@ def _stop_orphan_listener(port: int, process_marker: str) -> bool:
     deadline = time.monotonic() + 8
     while time.monotonic() < deadline and _matching_provider_listener_processes(port, process_marker):
         time.sleep(0.25)
-    return (not _matching_provider_processes(process_marker)\n            and not _matching_provider_listener_processes(port, process_marker)\n            and not _port_open(port))
+    return (not _matching_provider_processes(process_marker)
+            and not _matching_provider_listener_processes(port, process_marker)
+            and not _port_open(port))
 
 
 def _stop_orphan_runsv(name: str) -> str:
