@@ -55,8 +55,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ (github.event_name == 'schedule' || inputs.engine == 'queue') && 'mythveil-render-private-queue' || format('mythveil-render-{0}', inputs.job_id || github.event.head_commit.message || github.run_id) }}
-  cancel-in-progress: ${{ github.event_name == 'push' }}
+  group: mythveil-render-${{ github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   render:
@@ -75,7 +75,7 @@ jobs:
       - name: Checkout temporary public worker repository
         uses: actions/checkout@v4
       - name: Checkout private render request queue
-        if: github.event_name == 'schedule' || inputs.engine == 'queue' || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || env.RENDER_ENGINE == 'stickstage' || env.RENDER_ENGINE == 'director'
+        if: github.event_name == 'schedule' || inputs.engine == 'queue' || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || env.RENDER_ENGINE == 'stickstage' || env.RENDER_ENGINE == 'director'
         uses: actions/checkout@v4
         with:
           repository: satishsapkota111-stack/Mythveil
@@ -84,8 +84,10 @@ jobs:
           path: request-store
           persist-credentials: false
       - name: Select one pending private production job
-        if: github.event_name == 'schedule' || inputs.engine == 'queue' || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue')
+        if: github.event_name == 'schedule' || inputs.engine == 'queue' || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue')
         working-directory: request-store
+        env:
+          HEAD_MSG: ${{ github.event.head_commit.message }}
         run: |
           python - <<'PY'
           import json, os, pathlib, re
@@ -106,6 +108,8 @@ jobs:
                       and meta.get('schema_version') == 1
                       and meta.get('status') == 'ready'):
                       pending.append((path.name, job, engine))
+          _m=re.search(r'job=([A-Za-z0-9_-]{3,64})', os.environ.get('HEAD_MSG',''))
+          if _m: pending=[x for x in pending if x[1]==_m.group(1)]
           env_path = os.environ.get('GITHUB_ENV')
           if not env_path:
               raise SystemExit('GITHUB_ENV is missing; refusing queue selection.')
