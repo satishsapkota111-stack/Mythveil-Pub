@@ -75,7 +75,7 @@ jobs:
       - name: Checkout temporary public worker repository
         uses: actions/checkout@v4
       - name: Checkout private render request queue
-        if: github.event_name == 'schedule' || inputs.engine == 'queue' || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || env.RENDER_ENGINE == 'stickstage' || env.RENDER_ENGINE == 'director'
+        if: github.event_name == 'schedule' || inputs.engine == 'queue' || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || env.RENDER_ENGINE == 'stickstage' || env.RENDER_ENGINE == 'director'
         uses: actions/checkout@v4
         with:
           repository: satishsapkota111-stack/Mythveil
@@ -84,7 +84,7 @@ jobs:
           path: request-store
           persist-credentials: false
       - name: Select one pending private production job
-        if: github.event_name == 'schedule' || inputs.engine == 'queue' || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue')
+        if: github.event_name == 'schedule' || inputs.engine == 'queue' || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue')
         working-directory: request-store
         env:
           HEAD_MSG: ${{ github.event.head_commit.message }}
@@ -689,7 +689,7 @@ jobs:
           request=json.loads(pathlib.Path('request.json').read_text(encoding='utf-8'))
           private_request=pathlib.Path('request-store')/'render-queue'/'requests'/(job+'.json')
           private_request.parent.mkdir(parents=True,exist_ok=True)
-          private_request.write_text(json.dumps(request,ensure_ascii=False,indent=2)+'\\n',encoding='utf-8')
+          private_request.write_text(json.dumps(request,ensure_ascii=False,indent=2)+chr(10),encoding='utf-8')
           paths=[private_request.relative_to('request-store').as_posix()]
           expected={}
           for key,ref in (request.get('assets') or {}).items():
@@ -709,7 +709,7 @@ jobs:
           receipt=package_job('request-store',manifest,
                               pathlib.Path(os.environ['RUNNER_TEMP'])/(job+'-private-inputs.tar.gz'))
           pathlib.Path(os.environ['RUNNER_TEMP'],job+'-private-input-handoff.json').write_text(
-              json.dumps({'manifest':manifest,'bundle':receipt},ensure_ascii=False,indent=2)+'\\n',
+              json.dumps({'manifest':manifest,'bundle':receipt},ensure_ascii=False,indent=2)+chr(10),
               encoding='utf-8')
           print(json.dumps({'job_id':job,'input_count':len(paths),'bundle_sha256':receipt['sha256']}))
           PY
@@ -759,15 +759,15 @@ jobs:
           for name in names:
               path=root/name
               if not path.is_file() or path.is_symlink():
-                  print('::error::Missing hosted output: '+name); raise SystemExit('Required hosted output missing or unsafe: '+name)
+                  print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); raise SystemExit('Required hosted output missing or unsafe: '+name)
               outputs.append({'path':name,'bytes':path.stat().st_size,
                               'sha256':hashlib.sha256(path.read_bytes()).hexdigest()})
           report={'status':'success','job_id':job,'outputs':outputs}
           report_path=root/'bridge-return-manifest.json'
-          report_path.write_text(json.dumps(report,indent=2)+'\\n',encoding='utf-8')
+          report_path.write_text(json.dumps(report,indent=2)+chr(10),encoding='utf-8')
           sys.path.insert(0,str(pathlib.Path('mythveil')/'engine'))
           from pipeline.github_production_bridge import verify_returned_outputs
-          receipt=verify_returned_outputs(root,report_path) if True else None
+          receipt=verify_returned_outputs(root,report_path) if True else None if True else None
           print(json.dumps(receipt,indent=2))
           PY
       - name: Save private review keyframes for human quality inspection
