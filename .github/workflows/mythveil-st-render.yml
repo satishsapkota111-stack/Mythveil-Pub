@@ -1,0 +1,19 @@
+name: Mythveil St render
+on: {workflow_dispatch: {inputs: {topic: {required: true}}}}
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: satishsapkota111-stack/Mythveil
+          ref: bridge-prep
+          token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: npm install --no-audit --no-fund
+        working-directory: engine/st_shorts
+      - run: npx remotion render src/index.ts MythveilSt st.mp4 --codec=h264 --crf=16 --concurrency=2 --timeout=180000
+        working-directory: engine/st_shorts
+      - uses: actions/upload-artifact@v4
+        with: {name: mythveil-st, path: engine/st_shorts/st.mp4}
