@@ -15,5 +15,6 @@ jobs:
         working-directory: engine/st_shorts
       - run: npx remotion render src/index.ts MythveilSt st.mp4 --codec=h264 --crf=16 --concurrency=2 --timeout=180000
         working-directory: engine/st_shorts
-      - uses: actions/upload-artifact@v4
-        with: {name: mythveil-st, path: engine/st_shorts/st.mp4}
+      - name: Return render to private repo
+        env: {GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}}
+        run: gh release upload st-render-latest engine/st_shorts/st.mp4 --repo satishsapkota111-stack/Mythveil --clobber || gh release create st-render-latest engine/st_shorts/st.mp4 --repo satishsapkota111-stack/Mythveil --title 'St render' --notes 'private'
