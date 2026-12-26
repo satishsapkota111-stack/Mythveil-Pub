@@ -11,9 +11,11 @@ jobs:
           token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
       - uses: actions/setup-node@v4
         with: {node-version: 22}
+      - uses: actions/cache@v4
+        with: {path: 'engine/st_shorts/node_modules', key: st-node-${{ hashFiles('engine/st_shorts/package.json') }}}
       - run: npm install --no-audit --no-fund
         working-directory: engine/st_shorts
-      - run: npx remotion render src/index.ts MythveilSt st.mp4 --codec=h264 --crf=16 --concurrency=2 --timeout=180000
+      - run: npx remotion render src/index.ts MythveilSt st.mp4 --codec=h264 --crf=16 --concurrency=8 --timeout=180000
         working-directory: engine/st_shorts
       - name: Return render to private repo
         env: {GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}}
