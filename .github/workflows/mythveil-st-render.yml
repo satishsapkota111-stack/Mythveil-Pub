@@ -1,5 +1,5 @@
 name: Mythveil St render
-on: {workflow_dispatch: {inputs: {topic: {required: true}}}}
+on: {workflow_dispatch: {inputs: {topic: {required: true}}}, push: {paths: ['.dispatch/st-*.json']}}
 jobs:
   render:
     runs-on: ubuntu-latest
