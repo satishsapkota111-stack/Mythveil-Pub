@@ -1,8 +1,22 @@
 name: Mythveil St render
 on: {workflow_dispatch: {inputs: {topic: {required: true}}}, push: {paths: ['.dispatch/st-*.json']}}
+concurrency: {group: mythveil-st-render, cancel-in-progress: true}
 jobs:
-  render:
+  chunk:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {i: 0, frames: '0-250'}
+          - {i: 1, frames: '251-501'}
+          - {i: 2, frames: '502-752'}
+          - {i: 3, frames: '753-1003'}
+          - {i: 4, frames: '1004-1254'}
+          - {i: 5, frames: '1255-1505'}
+          - {i: 6, frames: '1506-1756'}
+          - {i: 7, frames: '1757-2009'}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -10,13 +24,27 @@ jobs:
           ref: bridge-prep
           token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
       - uses: actions/setup-node@v4
-        with: {node-version: 22}
-      - uses: actions/cache@v4
-        with: {path: 'engine/st_shorts/node_modules', key: st-node-${{ hashFiles('engine/st_shorts/package.json') }}}
-      - run: npm install --no-audit --no-fund
+        with: {node-version: 22, cache: npm, cache-dependency-path: engine/st_shorts/package-lock.json}
+      - run: npm ci --no-audit --no-fund
         working-directory: engine/st_shorts
-      - run: npx remotion render src/index.ts MythveilSt st.mp4 --codec=h264 --crf=16 --concurrency=8 --timeout=180000
+      - run: npx remotion render src/index.ts MythveilSt chunk-${{ matrix.i }}.mp4 --frames=${{ matrix.frames }} --codec=h264 --crf=16 --concurrency=4 --timeout=180000
         working-directory: engine/st_shorts
-      - name: Return render to private repo
+      - name: Return chunk to private repo
         env: {GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}}
-        run: gh release upload st-render-latest engine/st_shorts/st.mp4 --repo satishsapkota111-stack/Mythveil --clobber || gh release create st-render-latest engine/st_shorts/st.mp4 --repo satishsapkota111-stack/Mythveil --title 'St render' --notes 'private'
+        run: gh release upload st-chunks engine/st_shorts/chunk-${{ matrix.i }}.mp4 --repo satishsapkota111-stack/Mythveil --clobber || gh release create st-chunks engine/st_shorts/chunk-${{ matrix.i }}.mp4 --repo satishsapkota111-stack/Mythveil --title 'St chunks' --notes 'private temporary'
+  merge:
+    needs: chunk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Download chunks from private repo
+        env: {GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}}
+        run: |
+          mkdir -p chunks && gh release download st-chunks --repo satishsapkota111-stack/Mythveil --dir chunks --pattern 'chunk-*.mp4' --clobber
+          ls -lh chunks
+          for i in 0 1 2 3 4 5 6 7; do echo "file 'chunks/chunk-$i.mp4'" >> list.txt; done
+          ffmpeg -y -f concat -safe 0 -i list.txt -c copy st.mp4
+          ffprobe -v error -show_entries format=duration -of csv=p=0 st.mp4
+      - name: Return final to private repo
+        env: {GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}}
+        run: gh release upload st-render-latest st.mp4 --repo satishsapkota111-stack/Mythveil --clobber || gh release create st-render-latest st.mp4 --repo satishsapkota111-stack/Mythveil --title 'St render' --notes 'private'
