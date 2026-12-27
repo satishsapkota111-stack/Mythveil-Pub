@@ -1,0 +1,27 @@
+name: Mythveil St speedcheck
+on: {workflow_dispatch: {}, push: {paths: ['.speedcheck/st-*.json']}}
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - run: echo "t0=$(date +%s)" >> $GITHUB_ENV
+      - uses: actions/checkout@v4
+        with:
+          repository: satishsapkota111-stack/Mythveil
+          ref: bridge-prep
+          sparse-checkout: engine/st_shorts
+          token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+      - run: echo "checkout_s=$(( $(date +%s) - t0 ))"
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm, cache-dependency-path: engine/st_shorts/package-lock.json}
+      - uses: actions/cache@v4
+        id: nmcache
+        with:
+          path: engine/st_shorts/node_modules
+          key: st-nm-${{ hashFiles('engine/st_shorts/package-lock.json') }}
+      - run: echo "cache_hit=${{ steps.nmcache.outputs.cache-hit }}"
+      - if: steps.nmcache.outputs.cache-hit != 'true'
+        run: time npm ci --no-audit --no-fund
+        working-directory: engine/st_shorts
+      - run: du -sh engine/st_shorts/node_modules; ls engine/st_shorts/node_modules/.remotion 2>/dev/null || echo no-remotion-cache-dir; echo "total_setup_s=$(( $(date +%s) - t0 ))"

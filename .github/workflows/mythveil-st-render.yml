@@ -9,23 +9,38 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {i: 0, frames: '0-250'}
-          - {i: 1, frames: '251-501'}
-          - {i: 2, frames: '502-752'}
-          - {i: 3, frames: '753-1003'}
-          - {i: 4, frames: '1004-1254'}
-          - {i: 5, frames: '1255-1505'}
-          - {i: 6, frames: '1506-1756'}
-          - {i: 7, frames: '1757-2009'}
+          - {i: 0, frames: '0-125'}
+          - {i: 1, frames: '126-251'}
+          - {i: 2, frames: '252-377'}
+          - {i: 3, frames: '378-503'}
+          - {i: 4, frames: '504-629'}
+          - {i: 5, frames: '630-755'}
+          - {i: 6, frames: '756-881'}
+          - {i: 7, frames: '882-1007'}
+          - {i: 8, frames: '1008-1133'}
+          - {i: 9, frames: '1134-1259'}
+          - {i: 10, frames: '1260-1385'}
+          - {i: 11, frames: '1386-1511'}
+          - {i: 12, frames: '1512-1637'}
+          - {i: 13, frames: '1638-1763'}
+          - {i: 14, frames: '1764-1889'}
+          - {i: 15, frames: '1890-2009'}
     steps:
       - uses: actions/checkout@v4
         with:
           repository: satishsapkota111-stack/Mythveil
           ref: bridge-prep
+          sparse-checkout: engine/st_shorts
           token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
       - uses: actions/setup-node@v4
         with: {node-version: 22, cache: npm, cache-dependency-path: engine/st_shorts/package-lock.json}
-      - run: npm ci --no-audit --no-fund
+      - uses: actions/cache@v4
+        id: nmcache
+        with:
+          path: engine/st_shorts/node_modules
+          key: st-nm-${{ hashFiles('engine/st_shorts/package-lock.json') }}
+      - if: steps.nmcache.outputs.cache-hit != 'true'
+        run: npm ci --no-audit --no-fund
         working-directory: engine/st_shorts
       - run: npx remotion render src/index.ts MythveilSt chunk-${{ matrix.i }}.mp4 --frames=${{ matrix.frames }} --codec=h264 --crf=16 --concurrency=4 --timeout=180000
         working-directory: engine/st_shorts
@@ -40,8 +55,7 @@ jobs:
     steps:
       - name: Install ffmpeg (not on runner image; merge died exit 127 without it)
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg; }
           ffmpeg -version | head -1
           ffprobe -version | head -1
       - name: Download chunks from private repo and merge
@@ -51,12 +65,11 @@ jobs:
           set -euo pipefail
           mkdir -p chunks && gh release download st-chunks --repo satishsapkota111-stack/Mythveil --dir chunks --pattern 'chunk-*.mp4' --clobber
           ls -lh chunks
-          for i in 0 1 2 3 4 5 6 7; do test -s "chunks/chunk-$i.mp4" || { echo "missing chunk $i"; exit 1; }; echo "file 'chunks/chunk-$i.mp4'" >> list.txt; done
-          ffmpeg -y -f concat -safe 0 -i list.txt -c copy silent.mp4
-          python3 -c "import wave,math,struct; w=wave.open('march.wav','wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(48000); notes=[262,330,392,523,392,330]; frames=b''.join(struct.pack('<hh',int(12000*math.sin(2*math.pi*notes[int(t*2)%6]*t)),int(12000*math.sin(2*math.pi*notes[int(t*2)%6]*t))) for t in [i/48000 for i in range(48000*67)]); w.writeframes(frames); w.close()"
-          ffmpeg -y -i silent.mp4 -i march.wav -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -shortest st.mp4
+          ls chunks/chunk-*.mp4 | sed 's/.*chunk-\([0-9]*\)\.mp4/\1 &/' | sort -n | awk '{print $1}' > idx.txt; python3 -c "idx=[int(x) for x in open('idx.txt')]; assert idx==list(range(len(idx))) and idx, idx; print('chunks',len(idx))"; while read i; do echo "file 'chunks/chunk-$i.mp4'" >> list.txt; done < idx.txt
+                    python3 -c "import wave,math,struct; w=wave.open('march.wav','wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(48000); notes=[262,330,392,523,392,330]; frames=b''.join(struct.pack('<hh',int(12000*math.sin(2*math.pi*notes[int(t*2)%6]*t)),int(12000*math.sin(2*math.pi*notes[int(t*2)%6]*t))) for t in [i/48000 for i in range(48000*67)]); w.writeframes(frames); w.close()"
+          ffmpeg -y -f concat -safe 0 -i list.txt -i march.wav -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -shortest st.mp4
           ffprobe -v error -select_streams a -show_entries stream=codec_name -of csv=p=0 st.mp4 | grep aac
-          ffmpeg -i st.mp4 -af volumedetect -f null - 2>vol.txt; grep -E 'mean_volume|max_volume' vol.txt
+          ffmpeg -v info -i st.mp4 -vn -map 0:a:0 -af volumedetect -f null - 2>vol.txt; grep -E 'mean_volume|max_volume' vol.txt
           python3 -c "import re,sys; t=open('vol.txt').read(); mx=float(re.search(r'max_volume: (-?[0-9.]+) dB',t).group(1)); print('max_volume_db',mx); sys.exit(0 if mx>-40 else 1)"
           test -s st.mp4
           ffprobe -v error -show_entries format=duration -of csv=p=0 st.mp4
