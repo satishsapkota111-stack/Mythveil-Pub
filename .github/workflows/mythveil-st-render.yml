@@ -84,15 +84,25 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends ffmpeg || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg; }
           ffmpeg -version | head -1
           ffprobe -version | head -1
-      - name: Download chunks from private repo and merge
+      - name: Download chunks
         env:
           GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
         run: |
           set -euo pipefail
           mkdir -p chunks && gh release download st-chunks --repo satishsapkota111-stack/Mythveil --dir chunks --pattern 'chunk-*.mp4' --clobber
           ls -lh chunks
+      - name: Detect chunks
+        env:
+          GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+        run: |
+          set -euo pipefail
           python3 -c "import glob,re; idx=sorted(int(re.search(r'chunk-(\d+)\.mp4',f).group(1)) for f in glob.glob('chunks/chunk-*.mp4')); assert idx==list(range(len(idx))) and idx, idx; open('idx.txt','w').write('\n'.join(map(str,idx))+'\n'); open('list.txt','w').write(''.join(f\"file 'chunks/chunk-{i}.mp4'\n\" for i in idx)); print('chunks',len(idx))"
           export PHONON_BIN=$HOME/.cache/mythveil-phonon/install/bin/ptts
+      - name: Phonon narration mix
+        env:
+          GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+        run: |
+          set -euo pipefail
           export PHONON_MODEL=$HOME/.cache/mythveil-phonon/model
           ls -lh "$PHONON_BIN" "$PHONON_MODEL"; "$PHONON_BIN" --help | head -5
           python3 private/engine/st_shorts/mix_audio.py --list list.txt --narration-text private/engine/st_shorts/narration.txt --out st.mp4 --seconds 67 2>&1 | tee mix.log || { echo "::error::MIXFAIL $(tail -c 1200 mix.log | tr '\n' ' ')"; exit 1; }
