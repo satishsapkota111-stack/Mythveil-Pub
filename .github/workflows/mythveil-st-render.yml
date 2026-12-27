@@ -1,30 +1,113 @@
 name: Mythveil St render
-on: {workflow_dispatch: {inputs: {topic: {required: true}}}, push: {paths: ['.dispatch/st-*.json']}}
-concurrency: {group: mythveil-st-render, cancel-in-progress: true}
+# St animated-shorts, job-scoped (2026-12-27 dispatch wiring).
+# Trigger: phone pushes .dispatch/st-<job>.json to Mythveil-Pub with
+# ONLY {job_id, manifest_sha256}; commit message is exactly
+# "st-render job=<job_id>" so the concurrency group is stable per job
+# and other creators' jobs are never cancelled. Manual dispatch takes
+# job_id (+ optional manifest_sha256) for recovery.
+# Private data flow: plan/narration/manifest are read from the private
+# release st-<job>-input, chunks go to st-<job>-chunks, final +
+# telegram + receipt to st-<job>-final, then chunks are deleted.
+# Nothing private is committed to this public repo and no build
+# artifacts are published from it.
+on:
+  workflow_dispatch:
+    inputs:
+      job_id: {required: true, type: string}
+      manifest_sha256: {required: false, type: string, default: ''}
+  push:
+    paths: ['.dispatch/st-*.json']
+concurrency:
+  group: mythveil-st-${{ inputs.job_id || github.event.head_commit.message }}
+  cancel-in-progress: false
+permissions: {contents: read}
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      job_id: ${{ steps.job.outputs.job_id }}
+      manifest_sha256: ${{ steps.job.outputs.manifest_sha256 }}
+      total_seconds: ${{ steps.job.outputs.total_seconds }}
+      chunk_count: ${{ steps.job.outputs.chunk_count }}
+      matrix: ${{ steps.job.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Resolve job and verify private package
+        id: job
+        env:
+          GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+          INPUT_JOB_ID: ${{ inputs.job_id }}
+          INPUT_MANIFEST_SHA: ${{ inputs.manifest_sha256 }}
+          HEAD_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, math, os, re, subprocess, sys
+          job_id = os.environ.get("INPUT_JOB_ID", "").strip()
+          if not job_id:
+              m = re.search(r"job=([A-Za-z0-9_-]{3,64})", os.environ.get("HEAD_MSG", ""))
+              job_id = m.group(1) if m else ""
+          if not re.fullmatch(r"[A-Za-z0-9_-]{3,64}", job_id):
+              sys.exit("::error::St dispatch has no valid job_id (inputs.job_id or commit message job=<id>)")
+          manifest_sha = os.environ.get("INPUT_MANIFEST_SHA", "").strip()
+          dispatch_path = f".dispatch/st-{job_id}.json"
+          if os.path.isfile(dispatch_path):
+              dispatch = json.loads(open(dispatch_path).read())
+              if dispatch.get("job_id") != job_id:
+                  sys.exit("::error::dispatch file job_id mismatch")
+              manifest_sha = manifest_sha or str(dispatch.get("manifest_sha256") or "")
+          if not re.fullmatch(r"[0-9a-f]{64}", manifest_sha):
+              sys.exit("::error::St dispatch has no valid manifest_sha256")
+          os.makedirs("pkg", exist_ok=True)
+          subprocess.run(["gh", "release", "download", f"st-{job_id}-input",
+                          "--repo", "satishsapkota111-stack/Mythveil",
+                          "--dir", "pkg", "--clobber",
+                          "--pattern", "plan.json", "--pattern", "narration.txt",
+                          "--pattern", "manifest.json"], check=True)
+          manifest_raw = open("pkg/manifest.json", "rb").read()
+          if hashlib.sha256(manifest_raw).hexdigest() != manifest_sha:
+              sys.exit("::error::private manifest sha256 does not match dispatch; refusing stale package")
+          manifest = json.loads(manifest_raw)
+          if manifest.get("job_id") != job_id or manifest.get("renderer") != "animated_shorts":
+              sys.exit("::error::private manifest job/renderer mismatch")
+          for name in ("plan.json", "narration.txt"):
+              raw = open(f"pkg/{name}", "rb").read()
+              info = manifest["files"][name]
+              if hashlib.sha256(raw).hexdigest() != info["sha256"] or len(raw) != info["bytes"]:
+                  sys.exit(f"::error::{name} sha256/size mismatch vs manifest")
+          plan = json.loads(open("pkg/plan.json").read())
+          total_seconds = float(plan["total_seconds"])
+          fps = int(plan.get("fps") or 30)
+          total_frames = int(round(total_seconds * fps))
+          if manifest.get("total_frames") != total_frames:
+              sys.exit("::error::manifest total_frames does not match plan")
+          # Chunk matrix from total frames: ~126 frames/chunk, max 20.
+          # Keep in sync with st_dispatch.chunk_matrix.
+          count = min(20, max(1, math.ceil(total_frames / 126)))
+          per = math.ceil(total_frames / count)
+          matrix, start = [], 0
+          while start < total_frames:
+              end = min(total_frames - 1, start + per - 1)
+              matrix.append({"i": len(matrix), "frames": f"{start}-{end}"})
+              start = end + 1
+          if manifest.get("chunks") != matrix:
+              sys.exit("::error::manifest chunk matrix does not match computed matrix")
+          print(f"job={job_id} seconds={total_seconds} frames={total_frames} chunks={len(matrix)}")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write(f"job_id={job_id}\n")
+              out.write(f"manifest_sha256={manifest_sha}\n")
+              out.write(f"total_seconds={total_seconds}\n")
+              out.write(f"chunk_count={len(matrix)}\n")
+              out.write("matrix=" + json.dumps({"include": matrix}) + "\n")
+          PY
   chunk:
+    needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - {i: 0, frames: '0-125'}
-          - {i: 1, frames: '126-251'}
-          - {i: 2, frames: '252-377'}
-          - {i: 3, frames: '378-503'}
-          - {i: 4, frames: '504-629'}
-          - {i: 5, frames: '630-755'}
-          - {i: 6, frames: '756-881'}
-          - {i: 7, frames: '882-1007'}
-          - {i: 8, frames: '1008-1133'}
-          - {i: 9, frames: '1134-1259'}
-          - {i: 10, frames: '1260-1385'}
-          - {i: 11, frames: '1386-1511'}
-          - {i: 12, frames: '1512-1637'}
-          - {i: 13, frames: '1638-1763'}
-          - {i: 14, frames: '1764-1889'}
-          - {i: 15, frames: '1890-2009'}
+      matrix: ${{ fromJson(needs.prepare.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,6 +115,30 @@ jobs:
           ref: bridge-prep
           sparse-checkout: engine/st_shorts
           token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+      - name: Fetch this job's plan (private input release)
+        env:
+          GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+          JOB_ID: ${{ needs.prepare.outputs.job_id }}
+          MANIFEST_SHA: ${{ needs.prepare.outputs.manifest_sha256 }}
+        run: |
+          set -euo pipefail
+          mkdir -p pkg
+          gh release download "st-${JOB_ID}-input" --repo satishsapkota111-stack/Mythveil --dir pkg --clobber --pattern plan.json --pattern manifest.json
+          python3 - <<'PY'
+          import hashlib, json, os, sys
+          manifest_raw = open("pkg/manifest.json", "rb").read()
+          if hashlib.sha256(manifest_raw).hexdigest() != os.environ["MANIFEST_SHA"]:
+              sys.exit("::error::manifest sha mismatch in chunk job")
+          manifest = json.loads(manifest_raw)
+          raw = open("pkg/plan.json", "rb").read()
+          if hashlib.sha256(raw).hexdigest() != manifest["files"]["plan.json"]["sha256"]:
+              sys.exit("::error::plan.json sha mismatch in chunk job")
+          # MythveilSt.tsx imports ../plan.json statically and derives
+          # ST_FRAMES from it, so the job plan replaces it in this
+          # runner checkout only (never committed anywhere).
+          open("engine/st_shorts/plan.json", "wb").write(raw)
+          print("job plan installed", manifest["total_seconds"], "s")
+          PY
       - uses: actions/setup-node@v4
         with: {node-version: 22, cache: npm, cache-dependency-path: engine/st_shorts/package-lock.json}
       - uses: actions/cache@v4
@@ -44,14 +151,26 @@ jobs:
         working-directory: engine/st_shorts
       - run: npx remotion render src/index.ts MythveilSt chunk-${{ matrix.i }}.mp4 --frames=${{ matrix.frames }} --codec=h264 --crf=16 --concurrency=4 --timeout=180000
         working-directory: engine/st_shorts
-      - name: Return chunk to private repo
+      - name: Return chunk to private job release
         env:
           GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
-        run: 'gh release upload st-chunks engine/st_shorts/chunk-${{ matrix.i }}.mp4 --repo satishsapkota111-stack/Mythveil --clobber || gh release create st-chunks engine/st_shorts/chunk-${{ matrix.i }}.mp4 --repo satishsapkota111-stack/Mythveil --title ''St chunks'' --notes ''private temporary'''
+          JOB_ID: ${{ needs.prepare.outputs.job_id }}
+        run: |
+          set -euo pipefail
+          tag="st-${JOB_ID}-chunks"
+          for attempt in 1 2 3 4 5; do
+            if gh release upload "$tag" "engine/st_shorts/chunk-${{ matrix.i }}.mp4" --repo satishsapkota111-stack/Mythveil --clobber; then
+              exit 0
+            fi
+            gh release create "$tag" --repo satishsapkota111-stack/Mythveil --prerelease --title "St chunks ${JOB_ID}" --notes "private temporary" || true
+            sleep $((attempt * 5))
+          done
+          echo "::error::chunk upload to ${tag} failed"
+          exit 1
   merge:
-    needs: chunk
+    needs: [prepare, chunk]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -60,6 +179,27 @@ jobs:
           sparse-checkout: engine/st_shorts
           path: private
           token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+      - name: Fetch this job's package (private input release)
+        env:
+          GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+          JOB_ID: ${{ needs.prepare.outputs.job_id }}
+          MANIFEST_SHA: ${{ needs.prepare.outputs.manifest_sha256 }}
+        run: |
+          set -euo pipefail
+          mkdir -p pkg
+          gh release download "st-${JOB_ID}-input" --repo satishsapkota111-stack/Mythveil --dir pkg --clobber --pattern plan.json --pattern narration.txt --pattern manifest.json
+          python3 - <<'PY'
+          import hashlib, json, os, sys
+          manifest_raw = open("pkg/manifest.json", "rb").read()
+          if hashlib.sha256(manifest_raw).hexdigest() != os.environ["MANIFEST_SHA"]:
+              sys.exit("::error::manifest sha mismatch in merge job")
+          manifest = json.loads(manifest_raw)
+          for name in ("plan.json", "narration.txt"):
+              raw = open(f"pkg/{name}", "rb").read()
+              if hashlib.sha256(raw).hexdigest() != manifest["files"][name]["sha256"]:
+                  sys.exit(f"::error::{name} sha mismatch in merge job")
+          print("package verified", manifest["job_id"], manifest["total_seconds"], "s")
+          PY
       - uses: actions/cache@v4
         id: phonon
         with:
@@ -84,30 +224,122 @@ jobs:
           sudo apt-get install -y -qq --no-install-recommends ffmpeg || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg; }
           ffmpeg -version | head -1
           ffprobe -version | head -1
-      - name: Download chunks
+      - name: Download this job's chunks and verify the exact set
         env:
           GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+          JOB_ID: ${{ needs.prepare.outputs.job_id }}
+          CHUNK_COUNT: ${{ needs.prepare.outputs.chunk_count }}
         run: |
           set -euo pipefail
-          mkdir -p chunks && gh release download st-chunks --repo satishsapkota111-stack/Mythveil --dir chunks --pattern 'chunk-*.mp4' --clobber
+          mkdir -p chunks
+          gh release download "st-${JOB_ID}-chunks" --repo satishsapkota111-stack/Mythveil --dir chunks --pattern 'chunk-*.mp4' --clobber
           ls -lh chunks
-      - name: Detect chunks
+          python3 - <<'PY'
+          import glob, os, re, sys
+          idx = sorted(int(re.search(r"chunk-(\d+)\.mp4", f).group(1)) for f in glob.glob("chunks/chunk-*.mp4"))
+          expected = list(range(int(os.environ["CHUNK_COUNT"])))
+          if idx != expected:
+              sys.exit(f"::error::chunk set {idx} != expected {expected}; refusing partial/stale merge")
+          with open("list.txt", "w") as fh:
+              fh.write("".join(f"file 'chunks/chunk-{i}.mp4'\n" for i in idx))
+          print("chunks verified", len(idx))
+          PY
+      - name: Phonon narration mix (plan-fitted multi-voice)
         env:
-          GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+          JOB_ID: ${{ needs.prepare.outputs.job_id }}
+          TOTAL_SECONDS: ${{ needs.prepare.outputs.total_seconds }}
         run: |
           set -euo pipefail
-          python3 -c "import glob,re; idx=sorted(int(re.search(r'chunk-(\d+)\.mp4',f).group(1)) for f in glob.glob('chunks/chunk-*.mp4')); assert idx==list(range(len(idx))) and idx, idx; open('idx.txt','w').write('\n'.join(map(str,idx))+'\n'); open('list.txt','w').write(''.join(f\"file 'chunks/chunk-{i}.mp4'\n\" for i in idx)); print('chunks',len(idx))"
-          export PHONON_BIN=$HOME/.cache/mythveil-phonon/install/bin/ptts
-      - name: Phonon narration mix
+          export PHONON_BIN="$HOME/.cache/mythveil-phonon/install/bin/ptts"
+          export PHONON_MODEL="$HOME/.cache/mythveil-phonon/model"
+          ls -lh "$PHONON_BIN" "$PHONON_MODEL"
+          "$PHONON_BIN" --help | head -5
+          seconds="$(python3 -c "import math,os; print(math.ceil(float(os.environ['TOTAL_SECONDS'])))")"
+          python3 private/engine/st_shorts/mix_audio.py --list list.txt --plan pkg/plan.json --narration-text pkg/narration.txt --out "${JOB_ID}.mp4" --seconds "$seconds" 2>&1 | tee mix.log || { echo "::error::MIXFAIL $(tail -c 1200 mix.log | tr '\n' ' ')"; exit 1; }
+          sha256sum "${JOB_ID}.mp4"
+          ls -lh "${JOB_ID}.mp4"
+      - name: Telegram copy, receipt and report
         env:
-          GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+          JOB_ID: ${{ needs.prepare.outputs.job_id }}
+          MANIFEST_SHA: ${{ needs.prepare.outputs.manifest_sha256 }}
+          TOTAL_SECONDS: ${{ needs.prepare.outputs.total_seconds }}
         run: |
           set -euo pipefail
-          export PHONON_MODEL=$HOME/.cache/mythveil-phonon/model
-          ls -lh "$PHONON_BIN" "$PHONON_MODEL"; "$PHONON_BIN" --help | head -5
-          python3 private/engine/st_shorts/mix_audio.py --list list.txt --narration-text private/engine/st_shorts/narration.txt --out st.mp4 --seconds 67 2>&1 | tee mix.log || { echo "::error::MIXFAIL $(tail -c 1200 mix.log | tr '\n' ' ')"; exit 1; }
-          sha256sum st.mp4; ls -lh st.mp4
-      - name: Return final to private repo
+          master="${JOB_ID}.mp4"
+          telegram="${JOB_ID}_telegram.mp4"
+          if [ "$(stat -c%s "$master")" -le 48000000 ]; then
+            cp "$master" "$telegram"
+          else
+            ok=""
+            for crf in 23 26 29 32 35; do
+              ffmpeg -y -v error -i "$master" -c:v libx264 -crf "$crf" -preset medium -c:a aac -b:a 160k -movflags +faststart "$telegram"
+              if [ "$(stat -c%s "$telegram")" -le 48000000 ]; then ok=1; break; fi
+            done
+            [ -n "$ok" ] || { echo "::error::telegram copy still over 48MB"; exit 1; }
+          fi
+          python3 - <<'PY'
+          import hashlib, json, os, re
+          job_id = os.environ["JOB_ID"]
+          manifest = json.loads(open("pkg/manifest.json").read())
+          def info(name):
+              raw = open(name, "rb").read()
+              return {"path": name, "bytes": len(raw), "sha256": hashlib.sha256(raw).hexdigest()}
+          master = info(f"{job_id}.mp4")
+          telegram = info(f"{job_id}_telegram.mp4")
+          log = open("mix.log").read() if os.path.isfile("mix.log") else ""
+          corr = re.search(r"speech_correlation=([0-9.]+)", log)
+          mean = re.search(r"final mean=(-?[0-9.]+) max=(-?[0-9.]+)", log)
+          receipt = {
+              "schema_version": 1,
+              "status": "private_receipt_verified",
+              "job_id": job_id,
+              "renderer": "animated_shorts",
+              "manifest_sha256": os.environ["MANIFEST_SHA"],
+              "plan_sha256": manifest["files"]["plan.json"]["sha256"],
+              "narration_sha256": manifest["files"]["narration.txt"]["sha256"],
+              "total_seconds": float(os.environ["TOTAL_SECONDS"]),
+              "output_sha256": master["sha256"],
+              "telegram_sha256": telegram["sha256"],
+              "speech_correlation": float(corr.group(1)) if corr else None,
+              "mean_volume_db": float(mean.group(1)) if mean else None,
+              "max_volume_db": float(mean.group(2)) if mean else None,
+              "outputs": [master, telegram],
+          }
+          if receipt["speech_correlation"] is not None and receipt["speech_correlation"] < 0.35:
+              raise SystemExit("::error::speech correlation below 0.35; refusing to publish final")
+          with open("private-receipt.json", "w") as fh:
+              json.dump(receipt, fh, indent=1, sort_keys=True)
+              fh.write("\n")
+          report = {"job_id": job_id, "renderer": "animated_shorts",
+                    "manifest_sha256": os.environ["MANIFEST_SHA"],
+                    "total_seconds": receipt["total_seconds"],
+                    "chunks": len(manifest["chunks"]),
+                    "speech_correlation": receipt["speech_correlation"],
+                    "master": master, "telegram": telegram}
+          with open("render-report.json", "w") as fh:
+              json.dump(report, fh, indent=1, sort_keys=True)
+              fh.write("\n")
+          print("receipt", master["sha256"][:12], telegram["sha256"][:12],
+                "corr", receipt["speech_correlation"])
+          PY
+          ls -lh "$master" "$telegram" private-receipt.json render-report.json
+      - name: Return final to private job release, then clean chunks
         env:
           GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
-        run: gh release upload st-render-latest st.mp4 --repo satishsapkota111-stack/Mythveil --clobber || gh release create st-render-latest st.mp4 --repo satishsapkota111-stack/Mythveil --title 'St render' --notes 'private'
+          JOB_ID: ${{ needs.prepare.outputs.job_id }}
+        run: |
+          set -euo pipefail
+          tag="st-${JOB_ID}-final"
+          assets=("${JOB_ID}.mp4" "${JOB_ID}_telegram.mp4" private-receipt.json render-report.json)
+          uploaded=""
+          for attempt in 1 2 3 4 5; do
+            if gh release upload "$tag" "${assets[@]}" --repo satishsapkota111-stack/Mythveil --clobber; then
+              uploaded=1; break
+            fi
+            gh release create "$tag" --repo satishsapkota111-stack/Mythveil --prerelease --title "St final ${JOB_ID}" --notes "private" || true
+            sleep $((attempt * 5))
+          done
+          [ -n "$uploaded" ] || { echo "::error::final upload to ${tag} failed"; exit 1; }
+          # Cleanup only after the final release is complete: a failed
+          # merge keeps its chunks for a merge-only retry.
+          gh release delete "st-${JOB_ID}-chunks" --repo satishsapkota111-stack/Mythveil --yes --cleanup-tag || echo "chunk cleanup deferred for st-${JOB_ID}-chunks"

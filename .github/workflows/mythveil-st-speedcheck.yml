@@ -1,16 +1,19 @@
 name: Mythveil St speedcheck
 on: {workflow_dispatch: {}, push: {paths: ['.speedcheck/st-*.json']}}
+concurrency: {group: mythveil-st-speedcheck, cancel-in-progress: false}
+permissions: {contents: read}
 jobs:
   setup:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - run: echo "t0=$(date +%s)" >> $GITHUB_ENV
+      - run: echo "t0=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
           repository: satishsapkota111-stack/Mythveil
           ref: bridge-prep
           sparse-checkout: engine/st_shorts
+          persist-credentials: false
           token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
       - run: echo "checkout_s=$(( $(date +%s) - t0 ))"
       - uses: actions/setup-node@v4
