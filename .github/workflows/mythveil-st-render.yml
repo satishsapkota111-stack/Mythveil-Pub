@@ -38,14 +38,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Download chunks from private repo
+      - name: Install ffmpeg (not on runner image; merge died exit 127 without it)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          ffmpeg -version | head -1
+          ffprobe -version | head -1
+      - name: Download chunks from private repo and merge
         env:
           GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
         run: |
+          set -euo pipefail
           mkdir -p chunks && gh release download st-chunks --repo satishsapkota111-stack/Mythveil --dir chunks --pattern 'chunk-*.mp4' --clobber
           ls -lh chunks
-          for i in 0 1 2 3 4 5 6 7; do echo "file 'chunks/chunk-$i.mp4'" >> list.txt; done
+          for i in 0 1 2 3 4 5 6 7; do test -s "chunks/chunk-$i.mp4" || { echo "missing chunk $i"; exit 1; }; echo "file 'chunks/chunk-$i.mp4'" >> list.txt; done
           ffmpeg -y -f concat -safe 0 -i list.txt -c copy st.mp4
+          test -s st.mp4
           ffprobe -v error -show_entries format=duration -of csv=p=0 st.mp4
       - name: Return final to private repo
         env:
