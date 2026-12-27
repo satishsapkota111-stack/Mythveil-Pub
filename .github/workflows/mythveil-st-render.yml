@@ -54,8 +54,10 @@ jobs:
           for i in 0 1 2 3 4 5 6 7; do test -s "chunks/chunk-$i.mp4" || { echo "missing chunk $i"; exit 1; }; echo "file 'chunks/chunk-$i.mp4'" >> list.txt; done
           ffmpeg -y -f concat -safe 0 -i list.txt -c copy silent.mp4
           python3 -c "import wave,math,struct; w=wave.open('march.wav','wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(48000); notes=[262,330,392,523,392,330]; frames=b''.join(struct.pack('<hh',int(12000*math.sin(2*math.pi*notes[int(t*2)%6]*t)),int(12000*math.sin(2*math.pi*notes[int(t*2)%6]*t))) for t in [i/48000 for i in range(48000*67)]); w.writeframes(frames); w.close()"
-          ffmpeg -y -i silent.mp4 -i march.wav -c:v copy -c:a aac -b:a 192k -shortest st.mp4
+          ffmpeg -y -i silent.mp4 -i march.wav -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -shortest st.mp4
           ffprobe -v error -select_streams a -show_entries stream=codec_name -of csv=p=0 st.mp4 | grep aac
+          ffmpeg -i st.mp4 -af volumedetect -f null - 2>vol.txt; grep -E 'mean_volume|max_volume' vol.txt
+          python3 -c "import re,sys; t=open('vol.txt').read(); mx=float(re.search(r'max_volume: (-?[0-9.]+) dB',t).group(1)); print('max_volume_db',mx); sys.exit(0 if mx>-40 else 1)"
           test -s st.mp4
           ffprobe -v error -show_entries format=duration -of csv=p=0 st.mp4
       - name: Return final to private repo
