@@ -27,6 +27,11 @@ jobs:
           cargo install --path /tmp/xn-ptts/ptts --locked --root ~/.cache/mythveil-phonon/install
           for f in config.json tokenizer.json default-voice.safetensors model.q8.gguf; do curl --fail --location --retry 2 -o ~/.cache/mythveil-phonon/model/$f https://huggingface.co/gradium/phonon-31m-en/resolve/92741c5b07d085ff840e26fea8ce43110b87852f/$f; done
           echo "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae  $HOME/.cache/mythveil-phonon/model/model.q8.gguf" | sha256sum -c -
+      - if: always() && steps.phonon.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/mythveil-phonon
+          key: phonon-ptts-v0.7.0-q8-92741c5b
       - name: Install ffmpeg
         run: |
           sudo apt-get install -y -qq --no-install-recommends ffmpeg || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg; }
@@ -39,13 +44,12 @@ jobs:
           set -euo pipefail
           mkdir -p chunks && gh release download st-chunks --repo satishsapkota111-stack/Mythveil --dir chunks --pattern 'chunk-*.mp4' --clobber
           ls -lh chunks
-          ls chunks/chunk-*.mp4 | sed 's/.*chunk-\([0-9]*\)\.mp4/\1 &/' | sort -n | awk '{print $1}' > idx.txt; python3 -c "idx=[int(x) for x in open('idx.txt')]; assert idx==list(range(len(idx))) and idx, idx; print('chunks',len(idx))"; while read i; do echo "file 'chunks/chunk-$i.mp4'" >> list.txt; done < idx.txt
+          python3 -c "import glob,re; idx=sorted(int(re.search(r'chunk-(\d+)\.mp4',f).group(1)) for f in glob.glob('chunks/chunk-*.mp4')); assert idx==list(range(len(idx))) and idx, idx; open('idx.txt','w').write('\n'.join(map(str,idx))+'\n'); open('list.txt','w').write(''.join(f\"file 'chunks/chunk-{i}.mp4'\n\" for i in idx)); print('chunks',len(idx))"
           ffprobe -v error -show_entries stream=codec_type,codec_name -of csv=p=0 chunks/chunk-0.mp4 || true
-                    export PHONON_BIN=$HOME/.cache/mythveil-phonon/install/bin/ptts
+          export PHONON_BIN=$HOME/.cache/mythveil-phonon/install/bin/ptts
           export PHONON_MODEL=$HOME/.cache/mythveil-phonon/model
-          ls -lh $PHONON_BIN $PHONON_MODEL; $PHONON_BIN --help | head -5
+          ls -lh "$PHONON_BIN" "$PHONON_MODEL"; "$PHONON_BIN" --help | head -5
           python3 private/engine/st_shorts/mix_audio.py --list list.txt --narration-text private/engine/st_shorts/narration.txt --out st.mp4 --seconds 67 2>&1 | tee mix.log || { echo "::error::MIXFAIL $(tail -c 1200 mix.log | tr '\n' ' ')"; exit 1; }
-          sha256sum st.mp4; ls -lh st.mp4
           sha256sum st.mp4; ls -lh st.mp4
       - name: Return final to private repo
         env:
