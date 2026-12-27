@@ -43,7 +43,8 @@ jobs:
           ffprobe -v error -show_entries stream=codec_type,codec_name -of csv=p=0 chunks/chunk-0.mp4 || true
                     export PHONON_BIN=$HOME/.cache/mythveil-phonon/install/bin/ptts
           export PHONON_MODEL=$HOME/.cache/mythveil-phonon/model
-          python3 private/engine/st_shorts/mix_audio.py --list list.txt --narration-text private/engine/st_shorts/narration.txt --out st.mp4 --seconds 67
+          ls -lh $PHONON_BIN $PHONON_MODEL; $PHONON_BIN --help | head -5
+          python3 private/engine/st_shorts/mix_audio.py --list list.txt --narration-text private/engine/st_shorts/narration.txt --out st.mp4 --seconds 67 2>&1 | tee mix.log || { echo "::error::MIXFAIL $(tail -c 1200 mix.log | tr '\n' ' ')"; exit 1; }
           sha256sum st.mp4; ls -lh st.mp4
           sha256sum st.mp4; ls -lh st.mp4
       - name: Return final to private repo

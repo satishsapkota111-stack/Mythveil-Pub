@@ -89,7 +89,8 @@ jobs:
           ls chunks/chunk-*.mp4 | sed 's/.*chunk-\([0-9]*\)\.mp4/\1 &/' | sort -n | awk '{print $1}' > idx.txt; python3 -c "idx=[int(x) for x in open('idx.txt')]; assert idx==list(range(len(idx))) and idx, idx; print('chunks',len(idx))"; while read i; do echo "file 'chunks/chunk-$i.mp4'" >> list.txt; done < idx.txt
                     export PHONON_BIN=$HOME/.cache/mythveil-phonon/install/bin/ptts
           export PHONON_MODEL=$HOME/.cache/mythveil-phonon/model
-          python3 private/engine/st_shorts/mix_audio.py --list list.txt --narration-text private/engine/st_shorts/narration.txt --out st.mp4 --seconds 67
+          ls -lh $PHONON_BIN $PHONON_MODEL; $PHONON_BIN --help | head -5
+          python3 private/engine/st_shorts/mix_audio.py --list list.txt --narration-text private/engine/st_shorts/narration.txt --out st.mp4 --seconds 67 2>&1 | tee mix.log || { echo "::error::MIXFAIL $(tail -c 1200 mix.log | tr '\n' ' ')"; exit 1; }
           sha256sum st.mp4; ls -lh st.mp4
       - name: Return final to private repo
         env:
