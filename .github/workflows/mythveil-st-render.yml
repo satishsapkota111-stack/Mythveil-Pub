@@ -64,21 +64,21 @@ jobs:
         id: phonon
         with:
           path: ~/.cache/mythveil-phonon
-          key: phonon-ptts-v0.7.0-q8-92741c5b
+          key: phonon-ptts-v0.7.0-cli-q8-92741c5b
       - if: steps.phonon.outputs.cache-hit != 'true'
         name: Install Phonon (cached after first run)
         run: |
           set -euo pipefail
           mkdir -p ~/.cache/mythveil-phonon/model
           git clone --depth 1 --branch v0.7.0 https://github.com/gradium-ai/xn-ptts.git /tmp/xn-ptts
-          cargo install --path /tmp/xn-ptts/ptts --locked --root ~/.cache/mythveil-phonon/install
+          cargo install --path /tmp/xn-ptts/ptts --locked --features cli --root ~/.cache/mythveil-phonon/install
           for f in config.json tokenizer.json default-voice.safetensors model.q8.gguf; do curl --fail --location --retry 2 -o ~/.cache/mythveil-phonon/model/$f https://huggingface.co/gradium/phonon-31m-en/resolve/92741c5b07d085ff840e26fea8ce43110b87852f/$f; done
           echo "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae  $HOME/.cache/mythveil-phonon/model/model.q8.gguf" | sha256sum -c -
       - if: always() && steps.phonon.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: ~/.cache/mythveil-phonon
-          key: phonon-ptts-v0.7.0-q8-92741c5b
+          key: phonon-ptts-v0.7.0-cli-q8-92741c5b
       - name: Install ffmpeg (not on runner image; merge died exit 127 without it)
         run: |
           sudo apt-get install -y -qq --no-install-recommends ffmpeg || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg; }
