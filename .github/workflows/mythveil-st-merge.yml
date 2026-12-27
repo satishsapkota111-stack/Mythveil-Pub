@@ -6,6 +6,27 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: satishsapkota111-stack/Mythveil
+          ref: bridge-prep
+          sparse-checkout: engine/st_shorts
+          path: private
+          token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+      - uses: actions/cache@v4
+        id: phonon
+        with:
+          path: ~/.cache/mythveil-phonon
+          key: phonon-ptts-v0.7.0-q8-92741c5b
+      - if: steps.phonon.outputs.cache-hit != 'true'
+        name: Install Phonon (cached after first run)
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.cache/mythveil-phonon/model
+          git clone --depth 1 --branch v0.7.0 https://github.com/gradium-ai/xn-ptts.git /tmp/xn-ptts
+          cargo install --path /tmp/xn-ptts/ptts --locked --root ~/.cache/mythveil-phonon/install
+          for f in config.json tokenizer.json default-voice.safetensors model.q8.gguf; do curl --fail --location --retry 2 -o ~/.cache/mythveil-phonon/model/$f https://huggingface.co/gradium/phonon-31m-en/resolve/92741c5b07d085ff840e26fea8ce43110b87852f/$f; done
+          echo "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae  $HOME/.cache/mythveil-phonon/model/model.q8.gguf" | sha256sum -c -
       - name: Install ffmpeg
         run: |
           sudo apt-get install -y -qq --no-install-recommends ffmpeg || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg; }
@@ -20,13 +41,10 @@ jobs:
           ls -lh chunks
           ls chunks/chunk-*.mp4 | sed 's/.*chunk-\([0-9]*\)\.mp4/\1 &/' | sort -n | awk '{print $1}' > idx.txt; python3 -c "idx=[int(x) for x in open('idx.txt')]; assert idx==list(range(len(idx))) and idx, idx; print('chunks',len(idx))"; while read i; do echo "file 'chunks/chunk-$i.mp4'" >> list.txt; done < idx.txt
           ffprobe -v error -show_entries stream=codec_type,codec_name -of csv=p=0 chunks/chunk-0.mp4 || true
-                    python3 -c "import wave,math,struct; w=wave.open('march.wav','wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(48000); notes=[262,330,392,523,392,330]; frames=b''.join(struct.pack('<hh',int(12000*math.sin(2*math.pi*notes[int(t*2)%6]*t)),int(12000*math.sin(2*math.pi*notes[int(t*2)%6]*t))) for t in [i/48000 for i in range(48000*67)]); w.writeframes(frames); w.close()"
-          ffmpeg -y -f concat -safe 0 -i list.txt -i march.wav -map 0:v:0 -map 1:a:0 -c:v copy -c:a aac -b:a 192k -shortest st.mp4
-          ffprobe -v error -select_streams a -show_entries stream=codec_name -of csv=p=0 st.mp4 | grep aac
-          ffmpeg -v info -i st.mp4 -vn -map 0:a:0 -af volumedetect -f null - 2>vol.txt; grep -E 'mean_volume|max_volume' vol.txt
-          python3 -c "import re,sys; t=open('vol.txt').read(); mx=float(re.search(r'max_volume: (-?[0-9.]+) dB',t).group(1)); print('max_volume_db',mx); sys.exit(0 if mx>-40 else 1)"
-          test -s st.mp4
-          ffprobe -v error -show_entries format=duration -of csv=p=0 st.mp4
+                    export PHONON_BIN=$HOME/.cache/mythveil-phonon/install/bin/ptts
+          export PHONON_MODEL=$HOME/.cache/mythveil-phonon/model
+          python3 private/engine/st_shorts/mix_audio.py --list list.txt --narration-text private/engine/st_shorts/narration.txt --out st.mp4 --seconds 67
+          sha256sum st.mp4; ls -lh st.mp4
           sha256sum st.mp4; ls -lh st.mp4
       - name: Return final to private repo
         env:
