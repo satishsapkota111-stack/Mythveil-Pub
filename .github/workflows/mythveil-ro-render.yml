@@ -1,0 +1,75 @@
+name: Mythveil Ro render
+on:
+  workflow_dispatch:
+    inputs:
+      job_id: {required: true, type: string}
+  push:
+    paths: ['.dispatch/ro-*.json']
+concurrency:
+  group: mythveil-ro-${{ github.run_id }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  ro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Resolve job from dispatch (only job_id + manifest sha are public)
+        id: job
+        env:
+          INPUT_JOB: ${{ inputs.job_id }}
+          HEAD_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          JOB="${INPUT_JOB:-}"
+          if [ -z "$JOB" ]; then JOB="$(printf '%s' "$HEAD_MSG" | sed -n 's/.*job=\([A-Za-z0-9_-]\{3,80\}\).*/\1/p')"; fi
+          test -n "$JOB"
+          python3 - "$JOB" <<'PY'
+          import json,os,sys
+          job=sys.argv[1]
+          d=json.load(open(f".dispatch/ro-{job}.json"))
+          assert d["job_id"]==job and len(d["manifest_sha256"])==64
+          assert set(d)=={"job_id","manifest_sha256"}, "public dispatch must contain only job_id+sha"
+          open(os.environ["GITHUB_OUTPUT"],"a").write(f"job_id={job}\nmanifest_sha256={d['manifest_sha256']}\n")
+          PY
+      - uses: actions/checkout@v4
+        with:
+          repository: satishsapkota111-stack/Mythveil
+          ref: bridge-prep
+          sparse-checkout: engine/blocky3d
+          path: private
+          persist-credentials: false
+          token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Install ffmpeg and Pillow
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          ffmpeg -version | head -1; ffprobe -version | head -1
+          pip install --quiet pillow
+      - name: Download private Ro input package
+        env:
+          GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+          JOB: ${{ steps.job.outputs.job_id }}
+          MANIFEST_SHA: ${{ steps.job.outputs.manifest_sha256 }}
+        run: |
+          set -euo pipefail
+          mkdir -p package out
+          gh release download "ro-${JOB}-input" --repo satishsapkota111-stack/Mythveil --dir package --clobber
+          test "$(sha256sum package/manifest.json | cut -d' ' -f1)" = "$MANIFEST_SHA"
+          ls -lh package
+      - name: Render 2160x3840 30fps Blocky3D master (Phonon audio intact)
+        run: python3 private/engine/blocky3d/hosted_render.py --package-dir package --out-dir out
+      - name: Return outputs to private release (nothing private stays public)
+        env:
+          GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+          JOB: ${{ steps.job.outputs.job_id }}
+        run: |
+          set -euo pipefail
+          ls -lh out
+          gh release upload "ro-${JOB}-final" out/* --repo satishsapkota111-stack/Mythveil --clobber || \
+            gh release create "ro-${JOB}-final" out/* --repo satishsapkota111-stack/Mythveil --title "Ro final ${JOB}" --notes "private" --prerelease
