@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
-      - name: Resolve job from dispatch (only job_id + manifest sha are public)
+      - name: Resolve job from dispatch (only job_id + manifest sha + optional nonce are public)
         id: job
         env:
           INPUT_JOB: ${{ inputs.job_id }}
@@ -32,7 +32,9 @@ jobs:
           job=sys.argv[1]
           d=json.load(open(f".dispatch/ro-{job}.json"))
           assert d["job_id"]==job and len(d["manifest_sha256"])==64
-          assert set(d)=={"job_id","manifest_sha256"}, "public dispatch must contain only job_id+sha"
+          assert set(d) <= {"job_id","manifest_sha256","nonce","dispatch_nonce"}, "public dispatch must contain only job_id+sha+optional nonce"
+          _n=d.get("nonce", d.get("dispatch_nonce"))
+          assert _n is None or (isinstance(_n,str) and 3 <= len(_n) <= 128), "invalid dispatch nonce"
           open(os.environ["GITHUB_OUTPUT"],"a").write(f"job_id={job}\nmanifest_sha256={d['manifest_sha256']}\n")
           PY
       - uses: actions/checkout@v4
