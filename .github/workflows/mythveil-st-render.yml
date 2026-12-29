@@ -1,11 +1,20 @@
 name: Mythveil St render
 # St animated-shorts, job-scoped (2026-12-27 dispatch wiring).
+# Renderer (2026-12-29, original39): ORIGINAL mromidev/claude-animated-shorts
+# (pinned e3b817b, MIT) driven by a mythveil.scene/1 scene_spec.json compiled
+# on the phone (engine/pipeline/scene_compiler.py); composition
+# MythveilStOriginal. No downgrade to the retired custom MythveilSt.tsx.
+# Security: permissions contents:read only; the render step runs with
+# MYTHVEIL_RENDER_NO_SECRETS=1 and NO GH_TOKEN/GITHUB_TOKEN in its env
+# (token only on the separate download/upload steps), render_guard.py must
+# pass first, deps exact-pinned via npm ci --ignore-scripts, checkout
+# persist-credentials:false, no build artifacts (private releases only).
 # Trigger: phone pushes .dispatch/st-<job>.json to Mythveil-Pub with
 # ONLY {job_id, manifest_sha256[, dispatch_nonce]}; commit message is exactly
 # "st-render job=<job_id>" so the concurrency group is stable per job
 # and other creators' jobs are never cancelled. Manual dispatch takes
 # job_id (+ optional manifest_sha256) for recovery.
-# Private data flow: plan/narration/manifest are read from the private
+# Private data flow: plan/narration/scene_spec/manifest are read from the private
 # release st-<job>-input, chunks go to st-<job>-chunks, final +
 # telegram + receipt to st-<job>-final, then chunks are deleted.
 # Nothing private is committed to this public repo and no build
@@ -25,6 +34,7 @@ jobs:
   prepare:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions: {contents: read}
     outputs:
       job_id: ${{ steps.job.outputs.job_id }}
       manifest_sha256: ${{ steps.job.outputs.manifest_sha256 }}
@@ -33,6 +43,7 @@ jobs:
       matrix: ${{ steps.job.outputs.matrix }}
     steps:
       - uses: actions/checkout@v4
+        with: {persist-credentials: false}
       - name: Resolve job and verify private package
         id: job
         env:
@@ -69,6 +80,7 @@ jobs:
                           "--repo", "satishsapkota111-stack/Mythveil",
                           "--dir", "pkg", "--clobber",
                           "--pattern", "plan.json", "--pattern", "narration.txt",
+                          "--pattern", "scene_spec.json",
                           "--pattern", "manifest.json"], check=True)
           manifest_raw = open("pkg/manifest.json", "rb").read()
           if hashlib.sha256(manifest_raw).hexdigest() != manifest_sha:
@@ -76,11 +88,21 @@ jobs:
           manifest = json.loads(manifest_raw)
           if manifest.get("job_id") != job_id or manifest.get("renderer") != "animated_shorts":
               sys.exit("::error::private manifest job/renderer mismatch")
-          for name in ("plan.json", "narration.txt"):
+          for name in ("plan.json", "narration.txt", "scene_spec.json"):
               raw = open(f"pkg/{name}", "rb").read()
               info = manifest["files"][name]
               if hashlib.sha256(raw).hexdigest() != info["sha256"] or len(raw) != info["bytes"]:
                   sys.exit(f"::error::{name} sha256/size mismatch vs manifest")
+          quality = manifest.get("quality") or {}
+          if quality.get("renderer_engine") != "claude-animated-shorts-original39":
+              sys.exit("::error::manifest renderer_engine is not claude-animated-shorts-original39; refusing retired-renderer dispatch")
+          if quality.get("scene_schema") != "mythveil.scene/1":
+              sys.exit("::error::manifest scene_schema is not mythveil.scene/1")
+          spec = json.loads(open("pkg/scene_spec.json").read())
+          if spec.get("schema") != "mythveil.scene/1" or not spec.get("scenes"):
+              sys.exit("::error::scene_spec.json schema/scenes invalid; refusing to chunk")
+          if abs(float(spec.get("total_seconds") or 0) - float(manifest["total_seconds"])) > 0.01:
+              sys.exit("::error::scene_spec total_seconds does not match manifest")
           plan = json.loads(open("pkg/plan.json").read())
           total_seconds = float(plan["total_seconds"])
           fps = int(plan.get("fps") or 30)
@@ -110,6 +132,7 @@ jobs:
     needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions: {contents: read}
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.prepare.outputs.matrix) }}
@@ -120,7 +143,8 @@ jobs:
           ref: bridge-prep
           sparse-checkout: engine/st_shorts
           token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
-      - name: Fetch this job's plan (private input release)
+          persist-credentials: false
+      - name: Fetch this job's plan + scene_spec (private input release)
         env:
           GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
           JOB_ID: ${{ needs.prepare.outputs.job_id }}
@@ -128,7 +152,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p pkg
-          gh release download "st-${JOB_ID}-input" --repo satishsapkota111-stack/Mythveil --dir pkg --clobber --pattern plan.json --pattern manifest.json
+          gh release download "st-${JOB_ID}-input" --repo satishsapkota111-stack/Mythveil --dir pkg --clobber --pattern plan.json --pattern scene_spec.json --pattern manifest.json
           python3 - <<'PY'
           import hashlib, json, os, sys
           manifest_raw = open("pkg/manifest.json", "rb").read()
@@ -138,24 +162,42 @@ jobs:
           raw = open("pkg/plan.json", "rb").read()
           if hashlib.sha256(raw).hexdigest() != manifest["files"]["plan.json"]["sha256"]:
               sys.exit("::error::plan.json sha mismatch in chunk job")
-          # MythveilSt.tsx imports ../plan.json statically and derives
-          # ST_FRAMES from it, so the job plan replaces it in this
-          # runner checkout only (never committed anywhere).
+          spec_raw = open("pkg/scene_spec.json", "rb").read()
+          if hashlib.sha256(spec_raw).hexdigest() != manifest["files"]["scene_spec.json"]["sha256"]:
+              sys.exit("::error::scene_spec.json sha mismatch in chunk job")
+          spec = json.loads(spec_raw)
+          if spec.get("schema") != "mythveil.scene/1" or not spec.get("scenes"):
+              sys.exit("::error::scene_spec.json schema/scenes invalid in chunk job")
+          if (manifest.get("quality") or {}).get("renderer_engine") != "claude-animated-shorts-original39":
+              sys.exit("::error::manifest renderer_engine is not original39 in chunk job")
+          # The job scene_spec replaces the committed sample spec in this
+          # runner checkout only (never committed anywhere), exactly like
+          # plan.json for the legacy renderer. Duration metadata in
+          # src/index.tsx derives from this spec.
+          open("engine/st_shorts/src/scene_spec.json", "wb").write(spec_raw)
           open("engine/st_shorts/plan.json", "wb").write(raw)
-          print("job plan installed", manifest["total_seconds"], "s")
+          print("job scene_spec installed", len(spec["scenes"]), "scenes", manifest["total_seconds"], "s")
           PY
       - uses: actions/setup-node@v4
         with: {node-version: 22, cache: npm, cache-dependency-path: engine/st_shorts/package-lock.json}
-      - uses: actions/cache@v4
-        id: nmcache
-        with:
-          path: engine/st_shorts/node_modules
-          key: st-nm-${{ hashFiles('engine/st_shorts/package-lock.json') }}
-      - if: steps.nmcache.outputs.cache-hit != 'true'
-        run: npm ci --no-audit --no-fund
+      - name: Install exact-pinned deps (only network step; no secrets in env)
+        run: npm ci --no-audit --no-fund --ignore-scripts
         working-directory: engine/st_shorts
-      - run: npx remotion render src/index.ts MythveilSt chunk-${{ matrix.i }}.mp4 --frames=${{ matrix.frames }} --codec=h264 --crf=16 --concurrency=4 --timeout=180000
+      - name: Pre-warm Remotion Chromium (install phase, best effort)
+        run: npx remotion browser ensure || echo "::warning::chromium pre-warm failed; render step may fetch it"
         working-directory: engine/st_shorts
+      - name: Render chunk (original engine, no secrets)
+        env:
+          MYTHVEIL_RENDER_NO_SECRETS: '1'
+          REMOTION_TMP: ${{ runner.temp }}/remotion-tmp
+        run: |
+          set -euo pipefail
+          # Sandbox boundary: no token reaches the renderer process.
+          unset GITHUB_TOKEN GH_TOKEN ACTIONS_RUNTIME_TOKEN ACTIONS_ID_TOKEN_REQUEST_TOKEN ACTIONS_ID_TOKEN_REQUEST_URL || true
+          python3 engine/st_shorts/render_guard.py .
+          mkdir -p "$REMOTION_TMP"
+          cd engine/st_shorts
+          npx remotion render src/index.tsx MythveilStOriginal chunk-${{ matrix.i }}.mp4 --frames=${{ matrix.frames }} --codec=h264 --crf=16 --concurrency=4 --timeout=180000
       - name: Return chunk to private job release
         env:
           GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
@@ -176,6 +218,7 @@ jobs:
     needs: [prepare, chunk]
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions: {contents: read}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -184,6 +227,7 @@ jobs:
           sparse-checkout: engine/st_shorts
           path: private
           token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+          persist-credentials: false
       - name: Fetch this job's package (private input release)
         env:
           GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
@@ -192,14 +236,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p pkg
-          gh release download "st-${JOB_ID}-input" --repo satishsapkota111-stack/Mythveil --dir pkg --clobber --pattern plan.json --pattern narration.txt --pattern manifest.json
+          gh release download "st-${JOB_ID}-input" --repo satishsapkota111-stack/Mythveil --dir pkg --clobber --pattern plan.json --pattern narration.txt --pattern scene_spec.json --pattern manifest.json
           python3 - <<'PY'
           import hashlib, json, os, sys
           manifest_raw = open("pkg/manifest.json", "rb").read()
           if hashlib.sha256(manifest_raw).hexdigest() != os.environ["MANIFEST_SHA"]:
               sys.exit("::error::manifest sha mismatch in merge job")
           manifest = json.loads(manifest_raw)
-          for name in ("plan.json", "narration.txt"):
+          for name in ("plan.json", "narration.txt", "scene_spec.json"):
               raw = open(f"pkg/{name}", "rb").read()
               if hashlib.sha256(raw).hexdigest() != manifest["files"][name]["sha256"]:
                   sys.exit(f"::error::{name} sha mismatch in merge job")
@@ -306,6 +350,8 @@ jobs:
               "manifest_sha256": os.environ["MANIFEST_SHA"],
               "plan_sha256": manifest["files"]["plan.json"]["sha256"],
               "narration_sha256": manifest["files"]["narration.txt"]["sha256"],
+              "scene_spec_sha256": manifest["files"]["scene_spec.json"]["sha256"],
+              "renderer_engine": "claude-animated-shorts-original39",
               "total_seconds": float(os.environ["TOTAL_SECONDS"]),
               "output_sha256": master["sha256"],
               "telegram_sha256": telegram["sha256"],
@@ -320,6 +366,8 @@ jobs:
               json.dump(receipt, fh, indent=1, sort_keys=True)
               fh.write("\n")
           report = {"job_id": job_id, "renderer": "animated_shorts",
+                    "renderer_engine": "claude-animated-shorts-original39",
+                    "scene_spec_sha256": manifest["files"]["scene_spec.json"]["sha256"],
                     "manifest_sha256": os.environ["MANIFEST_SHA"],
                     "total_seconds": receipt["total_seconds"],
                     "chunks": len(manifest["chunks"]),
