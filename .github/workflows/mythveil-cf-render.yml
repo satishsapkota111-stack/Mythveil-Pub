@@ -1,0 +1,122 @@
+name: Mythveil Cf render
+on:
+  workflow_dispatch:
+    inputs:
+      job_id: {required: true, type: string}
+  push:
+    paths: ['.dispatch/cf-*.json']
+concurrency:
+  group: mythveil-cf-${{ github.run_id }}
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  cf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Resolve job from dispatch (only job_id + manifest sha + optional nonce are public)
+        id: job
+        env:
+          INPUT_JOB: ${{ inputs.job_id }}
+          HEAD_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          JOB="${INPUT_JOB:-}"
+          if [ -z "$JOB" ]; then JOB="$(printf '%s' "$HEAD_MSG" | sed -n 's/.*job=\([A-Za-z0-9_-]\{3,80\}\).*/\1/p')"; fi
+          test -n "$JOB"
+          python3 - "$JOB" <<'PY'
+          import json,os,sys
+          job=sys.argv[1]
+          d=json.load(open(f".dispatch/cf-{job}.json"))
+          assert d["job_id"]==job and len(d["manifest_sha256"])==64
+          assert set(d) <= {"job_id","manifest_sha256","nonce","dispatch_nonce"}, "public dispatch must contain only job_id+sha+optional nonce"
+          _n=d.get("nonce", d.get("dispatch_nonce"))
+          assert _n is None or (isinstance(_n,str) and 3 <= len(_n) <= 128), "invalid dispatch nonce"
+          open(os.environ["GITHUB_OUTPUT"],"a").write(f"job_id={job}\nmanifest_sha256={d['manifest_sha256']}\n")
+          PY
+      - uses: actions/checkout@v4
+        with:
+          repository: satishsapkota111-stack/Mythveil
+          ref: bridge-prep
+          sparse-checkout: |
+            engine/production_modes.py
+            engine/model_queue.py
+            engine/pipeline/scene_compiler.py
+            engine/pipeline/cf_hosted_render.py
+            engine/pipeline/illustrated_renderer.py
+            engine/pipeline/animation_2d.py
+            engine/pipeline/production.py
+            engine/pipeline/audio_library.py
+            engine/pipeline/subtitle_engine.py
+            engine/pipeline/state.py
+            engine/pipeline/niche_config.py
+            engine/pipeline/approvals.py
+            engine/pipeline/delivery.py
+            engine/pipeline/__init__.py
+          path: private
+          persist-credentials: false
+          token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Install ffmpeg, Pillow and DejaVu
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          ffmpeg -version | head -1; ffprobe -version | head -1
+          pip install --quiet 'pillow>=10,<12'
+      - name: Download private Cf input package
+        env:
+          GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+          JOB: ${{ steps.job.outputs.job_id }}
+          MANIFEST_SHA: ${{ steps.job.outputs.manifest_sha256 }}
+        run: |
+          set -euo pipefail
+          mkdir -p package out
+          gh release download "cf-${JOB}-input" --repo satishsapkota111-stack/Mythveil --dir package --clobber
+          test "$(sha256sum package/manifest.json | cut -d' ' -f1)" = "$MANIFEST_SHA"
+          ls -lh package
+      - name: Validate scene_spec.json against manifest (cf-illustrated44)
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, sys
+          sys.path.insert(0, "private/engine/pipeline")
+          import scene_compiler
+          manifest = json.load(open("package/manifest.json"))
+          spec_bytes = open("package/scene_spec.json", "rb").read()
+          meta = manifest["files"]["scene_spec.json"]
+          assert hashlib.sha256(spec_bytes).hexdigest() == meta["sha256"]
+          assert manifest["quality"]["renderer_engine"] == "cf-illustrated44"
+          assert manifest["quality"]["scene_mode"] == "cf"
+          assert manifest["quality"]["scene_schema"] == "mythveil.scene/1"
+          spec = json.loads(spec_bytes)
+          errors = scene_compiler.validate_scene_spec(spec)
+          assert not errors, errors
+          print(f"scene_spec ok: {len(spec['scenes'])} scenes {spec['total_seconds']}s")
+          PY
+      - name: Render 1080x1920 30fps Cf illustrated master from scene_spec (Phonon audio intact, no secrets)
+        env:
+          MYTHVEIL_RENDER_NO_SECRETS: "1"
+        run: |
+          set -euo pipefail
+          unset GH_TOKEN GITHUB_TOKEN
+          test -z "${GH_TOKEN:-}" && test -z "${GITHUB_TOKEN:-}"
+          python3 private/engine/pipeline/cf_hosted_render.py --package-dir package --out-dir out
+          python3 - <<'PY'
+          import json
+          receipt = json.load(open("out/private-receipt.json"))
+          assert receipt["scene_spec_sha256"] and receipt["renderer_engine"] == "cf-illustrated44"
+          print("receipt binds scene_spec_sha256", receipt["scene_spec_sha256"][:12])
+          PY
+      - name: Return outputs to private release (nothing private stays public)
+        env:
+          GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+          JOB: ${{ steps.job.outputs.job_id }}
+        run: |
+          set -euo pipefail
+          ls -lh out
+          gh release upload "cf-${JOB}-final" out/* --repo satishsapkota111-stack/Mythveil --clobber || \
+            gh release create "cf-${JOB}-final" out/* --repo satishsapkota111-stack/Mythveil --title "Cf final ${JOB}" --notes "private" --prerelease

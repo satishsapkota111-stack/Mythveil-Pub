@@ -13,7 +13,7 @@ permissions:
 jobs:
   ro:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
@@ -41,7 +41,10 @@ jobs:
         with:
           repository: satishsapkota111-stack/Mythveil
           ref: bridge-prep
-          sparse-checkout: engine/blocky3d
+          sparse-checkout: |
+            engine/blocky3d
+            engine/pipeline/scene_compiler.py
+            engine/st_shorts/plan.py
           path: private
           persist-credentials: false
           token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
@@ -52,7 +55,7 @@ jobs:
           set -euo pipefail
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
           ffmpeg -version | head -1; ffprobe -version | head -1
-          pip install --quiet pillow
+          pip install --quiet 'pillow>=10,<12'
       - name: Download private Ro input package
         env:
           GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
@@ -64,8 +67,38 @@ jobs:
           gh release download "ro-${JOB}-input" --repo satishsapkota111-stack/Mythveil --dir package --clobber
           test "$(sha256sum package/manifest.json | cut -d' ' -f1)" = "$MANIFEST_SHA"
           ls -lh package
-      - name: Render 2160x3840 30fps Blocky3D master (Phonon audio intact)
-        run: python3 private/engine/blocky3d/hosted_render.py --package-dir package --out-dir out
+      - name: Validate scene_spec.json against manifest (blocky3d-scene41)
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, sys
+          sys.path.insert(0, "private/engine/pipeline")
+          import scene_compiler
+          manifest = json.load(open("package/manifest.json"))
+          spec_bytes = open("package/scene_spec.json", "rb").read()
+          meta = manifest["files"]["scene_spec.json"]
+          assert hashlib.sha256(spec_bytes).hexdigest() == meta["sha256"]
+          assert manifest["quality"]["renderer_engine"] == "blocky3d-scene41"
+          assert manifest["quality"]["scene_schema"] == "mythveil.scene/1"
+          spec = json.loads(spec_bytes)
+          errors = scene_compiler.validate_scene_spec(spec)
+          assert not errors, errors
+          print(f"scene_spec ok: {len(spec['scenes'])} scenes {spec['total_seconds']}s")
+          PY
+      - name: Render 2160x3840 30fps Blocky3D master from scene_spec (Phonon audio intact, no secrets)
+        env:
+          MYTHVEIL_RENDER_NO_SECRETS: "1"
+        run: |
+          set -euo pipefail
+          unset GH_TOKEN GITHUB_TOKEN
+          test -z "${GH_TOKEN:-}" && test -z "${GITHUB_TOKEN:-}"
+          python3 private/engine/blocky3d/hosted_render.py --package-dir package --out-dir out
+          python3 - <<'PY'
+          import json
+          receipt = json.load(open("out/private-receipt.json"))
+          assert receipt["scene_spec_sha256"] and receipt["renderer_engine"] == "blocky3d-scene41"
+          print("receipt binds scene_spec_sha256", receipt["scene_spec_sha256"][:12])
+          PY
       - name: Return outputs to private release (nothing private stays public)
         env:
           GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
