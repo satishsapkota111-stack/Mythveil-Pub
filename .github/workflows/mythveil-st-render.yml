@@ -197,7 +197,9 @@ jobs:
           python3 engine/st_shorts/render_guard.py .
           mkdir -p "$REMOTION_TMP"
           cd engine/st_shorts
-          npx remotion render src/index.tsx MythveilStOriginal chunk-${{ matrix.i }}.mp4 --frames=${{ matrix.frames }} --codec=h264 --crf=16 --concurrency=4 --timeout=180000
+          # Render69: jpeg-quality 95 (Remotion default frame capture is
+          # jpeg q80 -- that, not crf16, was the quality ceiling).
+          npx remotion render src/index.tsx MythveilStOriginal chunk-${{ matrix.i }}.mp4 --frames=${{ matrix.frames }} --codec=h264 --crf=16 --jpeg-quality=95 --concurrency=4 --timeout=180000
       - name: Return chunk to private job release
         env:
           GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
@@ -323,11 +325,22 @@ jobs:
           if [ "$(stat -c%s "$master")" -le 48000000 ]; then
             cp "$master" "$telegram"
           else
+            # Render69: one VBV-capped crf18 encode sized from duration
+            # instead of up to five CRF-ladder encodes; ladder kept only
+            # as fallback. Explicit maps: one video + one audio, no subs.
             ok=""
-            for crf in 23 26 29 32 35; do
-              ffmpeg -y -v error -i "$master" -c:v libx264 -crf "$crf" -preset medium -c:a aac -b:a 160k -movflags +faststart "$telegram"
-              if [ "$(stat -c%s "$telegram")" -le 48000000 ]; then ok=1; break; fi
-            done
+            dur="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$master")"
+            budget="$(python3 -c "print(int(48000000*0.96*8/float('$dur')/1000)-160)")"
+            if [ "$budget" -ge 350 ]; then
+              ffmpeg -y -v error -i "$master" -map 0:v:0 -map 0:a:0 -sn -dn -c:v libx264 -crf 18 -maxrate "${budget}k" -bufsize "$((budget*2))k" -preset medium -pix_fmt yuv420p -c:a aac -b:a 160k -ar 48000 -ac 2 -movflags +faststart "$telegram"
+              if [ "$(stat -c%s "$telegram")" -le 48000000 ]; then ok=1; fi
+            fi
+            if [ -z "$ok" ]; then
+              for crf in 23 29 35; do
+                ffmpeg -y -v error -i "$master" -map 0:v:0 -map 0:a:0 -sn -dn -c:v libx264 -crf "$crf" -preset medium -pix_fmt yuv420p -c:a aac -b:a 160k -ar 48000 -ac 2 -movflags +faststart "$telegram"
+                if [ "$(stat -c%s "$telegram")" -le 48000000 ]; then ok=1; break; fi
+              done
+            fi
             [ -n "$ok" ] || { echo "::error::telegram copy still over 48MB"; exit 1; }
           fi
           python3 - <<'PY'
