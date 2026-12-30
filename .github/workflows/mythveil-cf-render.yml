@@ -6,7 +6,7 @@ on:
   push:
     paths: ['.dispatch/cf-*.json']
 concurrency:
-  group: mythveil-cf-${{ github.run_id }}
+  group: mythveil-cf-${{ inputs.job_id || github.event.head_commit.message }}
   cancel-in-progress: false
 permissions:
   contents: read
@@ -46,6 +46,7 @@ jobs:
             engine/model_queue.py
             engine/pipeline/scene_compiler.py
             engine/pipeline/cf_hosted_render.py
+            engine/pipeline/render_qa69.py
             engine/pipeline/illustrated_renderer.py
             engine/pipeline/animation_2d.py
             engine/pipeline/production.py

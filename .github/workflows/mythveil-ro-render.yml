@@ -6,7 +6,7 @@ on:
   push:
     paths: ['.dispatch/ro-*.json']
 concurrency:
-  group: mythveil-ro-${{ github.run_id }}
+  group: mythveil-ro-${{ inputs.job_id || github.event.head_commit.message }}
   cancel-in-progress: false
 permissions:
   contents: read
