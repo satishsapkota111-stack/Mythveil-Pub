@@ -11,8 +11,13 @@ name: Mythveil St render
 # persist-credentials:false, no build artifacts (private releases only).
 # Trigger: phone pushes .dispatch/st-<job>.json to Mythveil-Pub with
 # ONLY {job_id, manifest_sha256[, dispatch_nonce]}; commit message is exactly
-# "st-render job=<job_id>" so the concurrency group is stable per job
-# and other creators' jobs are never cancelled. Manual dispatch takes
+# "<job_id>" (Fix71; legacy "st-render job=<job_id>" still parsed) so the
+# push concurrency group mythveil-st-<message> equals the manual
+# mythveil-st-<inputs.job_id> group and a manual recovery dispatch can
+# never race a push run of the same job. Other creators' jobs are never
+# cancelled. A duplicate queued run whose final receipt already matches
+# this manifest skips chunk/merge in prepare (idempotent, no clobber).
+# Manual dispatch takes
 # job_id (+ optional manifest_sha256) for recovery.
 # Private data flow: plan/narration/scene_spec/manifest are read from the private
 # release st-<job>-input, chunks go to st-<job>-chunks, final +
@@ -41,6 +46,7 @@ jobs:
       total_seconds: ${{ steps.job.outputs.total_seconds }}
       chunk_count: ${{ steps.job.outputs.chunk_count }}
       matrix: ${{ steps.job.outputs.matrix }}
+      skip: ${{ steps.job.outputs.skip }}
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
@@ -57,8 +63,9 @@ jobs:
           import hashlib, json, math, os, re, subprocess, sys
           job_id = os.environ.get("INPUT_JOB_ID", "").strip()
           if not job_id:
-              m = re.search(r"job=([A-Za-z0-9_-]{3,64})", os.environ.get("HEAD_MSG", ""))
-              job_id = m.group(1) if m else ""
+              head = os.environ.get("HEAD_MSG", "").strip()
+              m = re.search(r"job=([A-Za-z0-9_-]{3,64})", head)
+              job_id = m.group(1) if m else (head if re.fullmatch(r"[A-Za-z0-9_-]{3,64}", head) else "")
           if not re.fullmatch(r"[A-Za-z0-9_-]{3,64}", job_id):
               sys.exit("::error::St dispatch has no valid job_id (inputs.job_id or commit message job=<id>)")
           manifest_sha = os.environ.get("INPUT_MANIFEST_SHA", "").strip()
@@ -120,16 +127,57 @@ jobs:
               start = end + 1
           if manifest.get("chunks") != matrix:
               sys.exit("::error::manifest chunk matrix does not match computed matrix")
-          print(f"job={job_id} seconds={total_seconds} frames={total_frames} chunks={len(matrix)}")
+          # Fix71 idempotent duplicate: a serialised duplicate run
+          # (no-final/stale redispatch, manual recovery) must not
+          # re-render and clobber a final that already proves THIS
+          # manifest rendered. Skip only on a complete final whose
+          # receipt digests/engine/duration match and whose master+
+          # telegram asset sizes match the receipt; anything else
+          # renders normally (phone sha gates stay fail-closed).
+          skip = False
+          try:
+              view = subprocess.run(
+                  ["gh", "release", "view", f"st-{job_id}-final",
+                   "--repo", "satishsapkota111-stack/Mythveil",
+                   "--json", "assets"], capture_output=True, text=True)
+              assets = {a["name"]: a for a in json.loads(view.stdout).get("assets", [])} if view.returncode == 0 else {}
+              required = {f"{job_id}.mp4", f"{job_id}_telegram.mp4",
+                          "private-receipt.json", "render-report.json"}
+              if required <= set(assets):
+                  subprocess.run(
+                      ["gh", "release", "download", f"st-{job_id}-final",
+                       "--repo", "satishsapkota111-stack/Mythveil",
+                       "--dir", "pkg", "--clobber",
+                       "--pattern", "private-receipt.json"],
+                      check=True, capture_output=True, text=True)
+                  receipt = json.loads(open("pkg/private-receipt.json").read())
+                  outs = {o.get("path"): o for o in receipt.get("outputs") or []}
+                  skip = (
+                      receipt.get("status") == "private_receipt_verified"
+                      and receipt.get("job_id") == job_id
+                      and receipt.get("manifest_sha256") == manifest_sha
+                      and receipt.get("renderer_engine") == "claude-animated-shorts-original39"
+                      and receipt.get("plan_sha256") == manifest["files"]["plan.json"]["sha256"]
+                      and receipt.get("narration_sha256") == manifest["files"]["narration.txt"]["sha256"]
+                      and receipt.get("scene_spec_sha256") == manifest["files"]["scene_spec.json"]["sha256"]
+                      and abs(float(receipt.get("total_seconds") or 0) - float(manifest["total_seconds"])) <= 0.01
+                      and (outs.get(f"{job_id}.mp4") or {}).get("bytes") == assets[f"{job_id}.mp4"].get("size")
+                      and (outs.get(f"{job_id}_telegram.mp4") or {}).get("bytes") == assets[f"{job_id}_telegram.mp4"].get("size"))
+          except Exception as exc:
+              print(f"existing-final check inconclusive ({type(exc).__name__}); rendering normally")
+              skip = False
+          print(f"job={job_id} seconds={total_seconds} frames={total_frames} chunks={len(matrix)} skip_existing_final={skip}")
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               out.write(f"job_id={job_id}\n")
               out.write(f"manifest_sha256={manifest_sha}\n")
               out.write(f"total_seconds={total_seconds}\n")
               out.write(f"chunk_count={len(matrix)}\n")
               out.write("matrix=" + json.dumps({"include": matrix}) + "\n")
+              out.write(f"skip={'true' if skip else 'false'}\n")
           PY
   chunk:
     needs: prepare
+    if: needs.prepare.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions: {contents: read}
@@ -218,6 +266,7 @@ jobs:
           exit 1
   merge:
     needs: [prepare, chunk]
+    if: needs.prepare.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions: {contents: read}
@@ -269,7 +318,9 @@ jobs:
           cargo install --path /tmp/xn-ptts/ptts --locked --features cli --root ~/.cache/mythveil-phonon/install
           for f in config.json tokenizer.json default-voice.safetensors model.q8.gguf; do curl --fail --location --retry 2 -o ~/.cache/mythveil-phonon/model/$f https://huggingface.co/gradium/phonon-31m-en/resolve/92741c5b07d085ff840e26fea8ce43110b87852f/$f; done
           echo "a7d9aad2cd6dc66473f24a08bc6d2939030ef4d751ef82349361fbef3272dbae  $HOME/.cache/mythveil-phonon/model/model.q8.gguf" | sha256sum -c -
-      - if: always() && steps.phonon.outputs.cache-hit != 'true'
+      # Fix71: no always() -- saving a partial/failed Phonon install
+      # poisons the immutable cache key for every later run.
+      - if: steps.phonon.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: ~/.cache/mythveil-phonon
@@ -353,6 +404,19 @@ jobs:
           master = info(f"{job_id}.mp4")
           telegram = info(f"{job_id}_telegram.mp4")
           log = open("mix.log").read() if os.path.isfile("mix.log") else ""
+          # Fix71 frame QA: master frame count must match the manifest
+          # frame total (chunk-seam drops keep duration via audio -t).
+          import subprocess as _sp
+          _probe = _sp.run(["ffprobe", "-v", "error", "-select_streams", "v:0",
+                            "-show_entries", "stream=nb_frames,width,height,codec_name",
+                            "-of", "json", f"{job_id}.mp4"],
+                           capture_output=True, text=True)
+          _v = (json.loads(_probe.stdout).get("streams") or [{}])[0] if _probe.returncode == 0 else {}
+          _nb = int(_v.get("nb_frames") or 0)
+          if _v.get("codec_name") != "h264" or _v.get("width") != 1080 or _v.get("height") != 1920:
+              raise SystemExit(f"::error::master video stream invalid: {_v}; refusing to publish final")
+          if _nb and abs(_nb - int(manifest["total_frames"])) > max(15, 0.02 * int(manifest["total_frames"])):
+              raise SystemExit(f"::error::master frames {_nb} != manifest {manifest['total_frames']}; refusing to publish final")
           corr = re.search(r"speech_correlation=([0-9.]+)", log)
           mean = re.search(r"final mean=(-?[0-9.]+) max=(-?[0-9.]+)", log)
           receipt = {
