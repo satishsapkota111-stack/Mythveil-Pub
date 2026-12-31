@@ -50,6 +50,44 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {persist-credentials: false}
+      # Fix96 typecheck gate (run 52894341407: setbuild.ts:522
+      # SyntaxError failed all 18 chunks; nothing had ever parsed
+      # the renderer). Full tsc + vocabulary preflight run ONCE
+      # here, before the chunk matrix exists, so a broken renderer
+      # fails this run in prepare and the phone verdict fails the
+      # job once -- never 12-18 chunk failures.
+      - uses: actions/checkout@v4
+        with:
+          repository: satishsapkota111-stack/Mythveil
+          ref: bridge-prep
+          sparse-checkout: |
+            engine/st_shorts
+            engine/pipeline
+          path: private
+          token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm, cache-dependency-path: private/engine/st_shorts/package-lock.json}
+      - uses: actions/cache@v4
+        id: st-deps-prepare
+        with:
+          path: private/engine/st_shorts/node_modules
+          key: st-shorts-node22-${{ hashFiles('private/engine/st_shorts/package-lock.json') }}
+      - if: steps.st-deps-prepare.outputs.cache-hit != 'true'
+        name: Install exact-pinned deps for typecheck gate (no secrets in env)
+        run: npm ci --no-audit --no-fund --ignore-scripts
+        working-directory: private/engine/st_shorts
+      - name: Renderer typecheck + vocabulary gate (Fix96, before chunks)
+        run: |
+          set -euo pipefail
+          cd private/engine/st_shorts
+          # Entry-graph tsc: src/index.tsx is the rendered
+          # composition; bare tsc -p also checks retired
+          # MythveilSt.tsx (pre-existing flatShading error,
+          # not rendered) and would block every St job.
+          npx tsc --noEmit --target ES2022 --module ESNext --moduleResolution bundler --jsx react-jsx --strict --skipLibCheck --esModuleInterop --resolveJsonModule --forceConsistentCasingInFileNames --types react,three src/index.tsx
+          cd "$GITHUB_WORKSPACE"
+          PYTHONPATH=private/engine python3 -c "from pipeline.st_dispatch import assert_st_renderer_preflight; print(assert_st_renderer_preflight(root='private'))"
       - name: Resolve job and verify private package
         id: job
         env:
@@ -116,9 +154,10 @@ jobs:
           total_frames = int(round(total_seconds * fps))
           if manifest.get("total_frames") != total_frames:
               sys.exit("::error::manifest total_frames does not match plan")
-          # Chunk matrix from total frames: ~126 frames/chunk, max 20.
+          # Chunk matrix from total frames: ~180 frames/chunk, max 12
+          # (Speed95: fewer cold starts, leave account runner slots).
           # Keep in sync with st_dispatch.chunk_matrix.
-          count = min(20, max(1, math.ceil(total_frames / 126)))
+          count = min(12, max(1, math.ceil(total_frames / 180)))
           per = math.ceil(total_frames / count)
           matrix, start = [], 0
           while start < total_frames:
@@ -228,10 +267,22 @@ jobs:
           PY
       - uses: actions/setup-node@v4
         with: {node-version: 22, cache: npm, cache-dependency-path: engine/st_shorts/package-lock.json}
-      - name: Install exact-pinned deps (only network step; no secrets in env)
+      # Speed95: cache node_modules INCLUDING node_modules/.remotion
+      # (the downloaded Chrome Headless Shell). Before this, every one
+      # of up to 18 chunk jobs re-ran npm ci and re-downloaded Chromium
+      # from scratch; setup-node's npm cache only caches tarballs.
+      # Exact lockfile key: a deps change misses and reinstalls clean.
+      - uses: actions/cache@v4
+        id: st-deps
+        with:
+          path: engine/st_shorts/node_modules
+          key: st-shorts-node22-${{ hashFiles('engine/st_shorts/package-lock.json') }}
+      - if: steps.st-deps.outputs.cache-hit != 'true'
+        name: Install exact-pinned deps (only network step; no secrets in env)
         run: npm ci --no-audit --no-fund --ignore-scripts
         working-directory: engine/st_shorts
-      - name: Pre-warm Remotion Chromium (install phase, best effort)
+      - if: steps.st-deps.outputs.cache-hit != 'true'
+        name: Pre-warm Remotion Chromium (install phase, best effort)
         run: npx remotion browser ensure || echo "::warning::chromium pre-warm failed; render step may fetch it"
         working-directory: engine/st_shorts
       - name: Render chunk (original engine, no secrets)
@@ -247,7 +298,16 @@ jobs:
           cd engine/st_shorts
           # Render69: jpeg-quality 95 (Remotion default frame capture is
           # jpeg q80 -- that, not crf16, was the quality ceiling).
-          npx remotion render src/index.tsx MythveilStOriginal chunk-${{ matrix.i }}.mp4 --frames=${{ matrix.frames }} --codec=h264 --crf=16 --jpeg-quality=95 --concurrency=4 --timeout=180000
+          # Speed95, same quality target (1080x1920, crf16, jpeg95):
+          # --gl=swangle is Remotion's recommended backend for GPU-less
+          # machines (hosted runners have no GPU; the unset default let
+          # Chrome pick, and angle fails/slow-paths on GitHub Actions);
+          # --concurrency=2 matches the 4-vCPU runner (4 Chromium tabs
+          # each running multithreaded SwiftShader WebGL + postprocessing
+          # at 1080x1920 oversubscribe the CPU and thrash); and
+          # --x264-preset=veryfast at the same crf16 only trades chunk
+          # file size (intermediate, stream-copy merged), not quality.
+          npx remotion render src/index.tsx MythveilStOriginal chunk-${{ matrix.i }}.mp4 --frames=${{ matrix.frames }} --codec=h264 --crf=16 --jpeg-quality=95 --x264-preset=veryfast --gl=swangle --concurrency=2 --timeout=180000
       - name: Return chunk to private job release
         env:
           GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
@@ -327,7 +387,7 @@ jobs:
           key: phonon-ptts-v0.7.0-cli-q8-92741c5b
       - name: Install ffmpeg (not on runner image; merge died exit 127 without it)
         run: |
-          sudo apt-get install -y -qq --no-install-recommends ffmpeg || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg; }
+          command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null || sudo apt-get install -y -qq --no-install-recommends ffmpeg || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg; }
           ffmpeg -version | head -1
           ffprobe -version | head -1
       - name: Download this job's chunks and verify the exact set
@@ -477,3 +537,72 @@ jobs:
           # Cleanup only after the final release is complete: a failed
           # merge keeps its chunks for a merge-only retry.
           gh release delete "st-${JOB_ID}-chunks" --repo satishsapkota111-stack/Mythveil --yes --cleanup-tag || echo "chunk cleanup deferred for st-${JOB_ID}-chunks"
+  failure-receipt:
+    # Fix96: any leg failing uploads a private failure receipt the
+    # phone poll reads as terminal evidence (fail once, no retry),
+    # instead of blind-polling the final release for 10800s.
+    needs: [prepare, chunk, merge]
+    if: failure() && needs.prepare.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {contents: read}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - name: Upload failure receipt to private job release
+        env:
+          GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+          INPUT_JOB_ID: ${{ inputs.job_id }}
+          HEAD_MSG: ${{ github.event.head_commit.message }}
+          PREPARE_RESULT: ${{ needs.prepare.result }}
+          CHUNK_RESULT: ${{ needs.chunk.result }}
+          MERGE_RESULT: ${{ needs.merge.result }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, re, subprocess, sys
+          job_id = os.environ.get("INPUT_JOB_ID", "").strip()
+          if not job_id:
+              head = os.environ.get("HEAD_MSG", "").strip()
+              m = re.search(r"job=([A-Za-z0-9_-]{3,64})", head)
+              job_id = m.group(1) if m else (head if re.fullmatch(r"[A-Za-z0-9_-]{3,64}", head) else "")
+          if not re.fullmatch(r"[A-Za-z0-9_-]{3,64}", job_id):
+              sys.exit("::error::failure receipt: no valid job_id")
+          manifest_sha = ""
+          dispatch_path = f".dispatch/st-{job_id}.json"
+          if os.path.isfile(dispatch_path):
+              try:
+                  manifest_sha = str(json.loads(open(dispatch_path).read()).get("manifest_sha256") or "")
+              except Exception:
+                  manifest_sha = ""
+          receipt = {
+              "schema_version": 1,
+              "status": "render_failed",
+              "job_id": job_id,
+              "manifest_sha256": manifest_sha,
+              "run_id": os.environ.get("RUN_ID", ""),
+              "run_url": os.environ.get("RUN_URL", ""),
+              "prepare_result": os.environ.get("PREPARE_RESULT", ""),
+              "chunk_result": os.environ.get("CHUNK_RESULT", ""),
+              "merge_result": os.environ.get("MERGE_RESULT", ""),
+          }
+          with open("failure-receipt.json", "w") as fh:
+              json.dump(receipt, fh, indent=1, sort_keys=True)
+              fh.write("\n")
+          tag = f"st-{job_id}-failure"
+          for attempt in range(5):
+              r = subprocess.run(["gh", "release", "upload", tag,
+                                  "failure-receipt.json", "--repo",
+                                  "satishsapkota111-stack/Mythveil",
+                                  "--clobber"])
+              if r.returncode == 0:
+                  print("failure receipt uploaded", tag, receipt["run_url"])
+                  sys.exit(0)
+              subprocess.run(["gh", "release", "create", tag, "--repo",
+                              "satishsapkota111-stack/Mythveil",
+                              "--prerelease", "--title",
+                              f"St failure {job_id}", "--notes", "private"])
+          sys.exit("::error::failure receipt upload failed for " + tag)
+          PY
