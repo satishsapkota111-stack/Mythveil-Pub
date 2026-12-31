@@ -75,7 +75,7 @@ jobs:
       - name: Checkout temporary public worker repository
         uses: actions/checkout@v4
       - name: Checkout private render request queue
-        if: github.event_name == 'schedule' || inputs.engine == 'queue' || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || env.RENDER_ENGINE == 'stickstage' || env.RENDER_ENGINE == 'director'
+        if: github.event_name == 'schedule' || inputs.engine == 'queue' || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || env.RENDER_ENGINE == 'stickstage' || env.RENDER_ENGINE == 'director'
         uses: actions/checkout@v4
         with:
           repository: satishsapkota111-stack/Mythveil
@@ -83,14 +83,78 @@ jobs:
           token: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
           path: request-store
           persist-credentials: false
-      - name: Select one pending private production job
-        if: github.event_name == 'schedule' || inputs.engine == 'queue' || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue') || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue')
+      - name: Select one fresh private production job (fix83-fresh-claim)
+        if: github.event_name == 'schedule' || inputs.engine == 'queue' || contains(github.event.head_commit.message, 'engine=director') || contains(github.event.head_commit.message, 'engine=queue')
         working-directory: request-store
         env:
           HEAD_MSG: ${{ github.event.head_commit.message }}
+          INPUT_JOB: ${{ inputs.job_id }}
+          GH_TOKEN: ${{ secrets.MYTHVEIL_PRIVATE_TOKEN }}
+          RUN_ID: ${{ github.run_id }}
         run: |
           python - <<'PY'
-          import json, os, pathlib, re
+          import base64, json, os, pathlib, re, time, urllib.error, urllib.request
+          now = int(time.time())
+          MAX_AGE = 7200
+          def fresh(meta):
+              if not isinstance(meta, dict) or meta.get('status') != 'ready':
+                  return False
+              try:
+                  created = int(meta.get('created_at_epoch'))
+                  expires = int(meta.get('expires_at_epoch'))
+                  attempts = int(meta.get('attempts') or 0)
+              except (TypeError, ValueError):
+                  return False
+              return (attempts == 0 and created <= now + 300 and expires > now
+                      and now - created <= MAX_AGE
+                      and 0 < expires - created <= MAX_AGE + 300)
+          def api(method, path, body=None):
+              req = urllib.request.Request(
+                  'https://api.github.com' + path, method=method,
+                  data=json.dumps(body).encode() if body is not None else None,
+                  headers={'Accept': 'application/vnd.github+json',
+                           'Authorization': 'Bearer ' + os.environ.get('GH_TOKEN', ''),
+                           'X-GitHub-Api-Version': '2022-11-28',
+                           'Content-Type': 'application/json',
+                           'User-Agent': 'Mythveil-Hosted-Renderer'})
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as resp:
+                      raw = resp.read()
+                      return resp.status, (json.loads(raw) if raw else {})
+              except urllib.error.HTTPError as exc:
+                  return exc.code, {}
+          def claim(job):
+              # Atomic-ish claim: ready -> claimed with the file sha, so a
+              # schedule run and the dispatch push can never both render
+              # one job, and a failed render is never re-picked.
+              if not os.environ.get('GH_TOKEN'):
+                  raise SystemExit('GH_TOKEN missing; refusing unclaimed queue selection.')
+              path = '/repos/satishsapkota111-stack/Mythveil/contents/render-queue/requests/' + job + '.json'
+              for _attempt in range(3):
+                  status, item = api('GET', path + '?ref=render-queue')
+                  if status != 200:
+                      return False
+                  try:
+                      data = json.loads(base64.b64decode(item.get('content', '')))
+                  except (ValueError, TypeError):
+                      return False
+                  meta = data.get('queue') if isinstance(data.get('queue'), dict) else {}
+                  if data.get('job_id') != job or not fresh(meta):
+                      return False
+                  meta.update({'status': 'claimed', 'attempts': 1,
+                               'claimed_at_epoch': now,
+                               'claimed_run_id': os.environ.get('RUN_ID', '')})
+                  data['queue'] = meta
+                  status, _resp = api('PUT', path, {
+                      'message': 'Claim hosted render request ' + job,
+                      'content': base64.b64encode(
+                          json.dumps(data, ensure_ascii=False).encode()).decode(),
+                      'sha': item.get('sha'), 'branch': 'render-queue'})
+                  if status in (200, 201):
+                      return True
+                  if status not in (409, 422):
+                      raise SystemExit('Queue claim failed http=' + str(status) + ' job=' + job)
+              return False
           queue = pathlib.Path('render-queue/requests')
           pending = []
           if queue.is_dir():
@@ -103,25 +167,41 @@ jobs:
                   engine = str(data.get('engine') or '')
                   meta = data.get('queue') if isinstance(data.get('queue'), dict) else {}
                   if (path.stem == job
-                      and re.fullmatch(r'[A-Za-z0-9_-]{3,64}', job)
-                      and engine in {'director', 'stickstage'}
-                      and meta.get('schema_version') == 1
-                      and meta.get('status') == 'ready'):
-                      pending.append((path.name, job, engine))
-          _m=re.search(r'job=([A-Za-z0-9_-]{3,64})', os.environ.get('HEAD_MSG',''))
-          if _m: pending=[x for x in pending if x[1]==_m.group(1)]
+                          and re.fullmatch(r'[A-Za-z0-9_-]{3,64}', job)
+                          and engine in {'director', 'stickstage'}
+                          and meta.get('schema_version') == 1
+                          and fresh(meta)):
+                      pending.append((int(meta['created_at_epoch']), job, engine, meta))
+          _m = re.search(r'job=([A-Za-z0-9_-]{3,64})', os.environ.get('HEAD_MSG', ''))
+          wanted = _m.group(1) if _m else ''
+          if not wanted and os.environ.get('INPUT_JOB') not in ('', 'validation', None):
+              wanted = os.environ['INPUT_JOB']
+          if wanted:
+              pending = [x for x in pending if x[1] == wanted]
+          pending.sort(key=lambda x: (x[0], x[1]))
           env_path = os.environ.get('GITHUB_ENV')
           if not env_path:
               raise SystemExit('GITHUB_ENV is missing; refusing queue selection.')
+          selected = None
+          for _created, job, engine, meta in pending:
+              if claim(job):
+                  selected = (job, engine, meta)
+                  break
+              print('Queue entry not claimable (already claimed/stale):', job)
           with open(env_path, 'a', encoding='utf-8') as env:
-              if pending:
-                  _, job, engine = pending[0]
-                  env.write(f'RENDER_JOB_ID={job}\n')
-                  env.write(f'RENDER_ENGINE={engine}\n')
-                  print('Selected private queued job:', job, engine)
+              if selected:
+                  job, engine, meta = selected
+                  source = str(meta.get('source_commit') or '')
+                  if not re.fullmatch(r'[0-9a-f]{40}', source):
+                      source = 'bridge-prep'
+                  env.write('RENDER_JOB_ID=' + job + chr(10))
+                  env.write('RENDER_ENGINE=' + engine + chr(10))
+                  env.write('RENDER_SOURCE_REF=' + source + chr(10))
+                  env.write('RENDER_REQUEST_REF=render-queue' + chr(10))
+                  print('Selected fresh queued job:', job, engine, 'source=' + source)
               else:
-                  env.write('RENDER_ENGINE=idle\n')
-                  print('Private queue empty; no production work selected.')
+                  env.write('RENDER_ENGINE=idle' + chr(10))
+                  print('No fresh ready queue entry; old/failed entries are never re-picked.')
           PY
       - name: Checkout private Mythveil source
         if: env.RENDER_ENGINE != 'idle'
@@ -759,7 +839,7 @@ jobs:
           for name in names:
               path=root/name
               if not path.is_file() or path.is_symlink():
-                  print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); raise SystemExit('Required hosted output missing or unsafe: '+name)
+                  print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); print('::error::Missing hosted output: '+name); raise SystemExit('Required hosted output missing or unsafe: '+name)
               outputs.append({'path':name,'bytes':path.stat().st_size,
                               'sha256':hashlib.sha256(path.read_bytes()).hexdigest()})
           report={'status':'success','job_id':job,'outputs':outputs}
@@ -767,7 +847,7 @@ jobs:
           report_path.write_text(json.dumps(report,indent=2)+chr(10),encoding='utf-8')
           sys.path.insert(0,str(pathlib.Path('mythveil')/'engine'))
           from pipeline.github_production_bridge import verify_returned_outputs
-          receipt=verify_returned_outputs(root,report_path) if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None
+          receipt=verify_returned_outputs(root,report_path) if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None if True else None
           print(json.dumps(receipt,indent=2))
           PY
       - name: Save private review keyframes for human quality inspection
